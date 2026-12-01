@@ -6,8 +6,8 @@ for websites, apps and online books that files clear, reproducible reports as Gi
 - **`/rawrrr:integrate`** adds rawrrr to the project you have open: it signs you in, creates the
   rawrrr project for your GitHub repo, puts the widget snippet into your app's shell, instruments the
   UI with short descriptive events (so each report says what the user was doing), and checks the
-  installation. It asks before creating anything, deploying or filing a test report, and leaves the
-  changes for you to review.
+  installation. It confirms the plan before creating the project and asks before filing a test report;
+  committing and deploying follow your project's own rules and routine.
 - **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.

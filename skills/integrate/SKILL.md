@@ -18,9 +18,11 @@ carries a readable "Last moments" story. Work through the steps in order. Argume
   the Anthropic Console and use step 5.
 - **Ask once** to confirm the project plan (step 4). Everything else that needs the user is marked
   **Ask**; don't ask more than that.
-- **Never deploy, push, or send a test report** without the user's explicit go-ahead.
-- **Don't commit.** Leave the changes for the user to review, unless the repo's own rules
-  (`CLAUDE.md`, `CONTRIBUTING.md`) say you commit.
+- **Commit, push and deploy the way this project already does.** Follow its `CLAUDE.md`,
+  contributing rules and the routine the user normally uses; this skill adds no rule of its own about
+  committing or deploying, and doesn't override the project's. If the project has no routine, do
+  what you would for any other change in it.
+- **Ask** before a test report: it files a real GitHub issue.
 - Follow the repo's `CLAUDE.md`, code style and linters. Add no dependency. Change only the shell or
   layout, an optional helper (`instrument.md`), log calls, `data-rawrrr` attributes and the CSP.
 - `fb` is on PATH while the plugin is enabled; otherwise use `node "${CLAUDE_PLUGIN_ROOT}/bin/fb"`.
@@ -129,8 +131,8 @@ call; never log typed text, personal data or tokens.
    and actions, then read `Rawrrr.timeline()` in the page (browser tools if you have them;
    otherwise ask the user to run `copy(Rawrrr.timeline())` in the devtools console and paste it).
    Check it against the self-check in [instrument.md](instrument.md) and fix the gaps.
-3. **Ask** before deploying, then deploy the way the project normally does. Without a go-ahead, tell
-   the user to deploy and open the site.
+3. Ship it the way the project normally ships changes (commit, push, deploy, or hand over to the
+   user, as its rules and routine say). The widget check below needs the deployed site.
 4. `fb project check <id> --wait --timeout 540`. It waits until the widget has pinged from every
    site. On a timeout, check the snippet in the deployed HTML, the site list and the CSP, and show
    the user the checklist.
@@ -144,7 +146,6 @@ call; never log typed text, personal data or tokens.
   reports from Claude Code. Setup: `fb doctor`, then the mode in the dashboard.
 - Summarise: the project id and dashboard link, the sites, the files you changed, the events you
   added per screen, what is still open (key, deploy, widget ping, test report).
-- Leave the changes uncommitted for the user to review, unless the repo's rules say otherwise.
 
 ## Running it again
 
