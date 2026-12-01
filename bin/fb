@@ -1678,7 +1678,7 @@ async function collectCandidates(gh, config, onlyProject) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.0" : "dev";
+var VERSION = true ? "0.1.1" : "dev";
 var HELP = `fb ${VERSION} \u2014 rawrrr feedback-loop helpers
 
   fb login [--server URL] [--integrate [--name N]]   device-code login; stores the agent token (0600)

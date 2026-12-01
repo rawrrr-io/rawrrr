@@ -10,7 +10,7 @@
       "name": "rawrrr",
       "source": "./",
       "description": "rawrrr.io tiger feedback for Claude Code: the integrate skill adds the feedback widget to any project end to end; the feedback-loop skill triages widget tickets, talks to reporters, implements safe fixes and reviews PRs; the fb CLI holds the deterministic parts (projects, queue, routing, merge guards).",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }

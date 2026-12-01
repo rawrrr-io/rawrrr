@@ -55,4 +55,4 @@ bin/fb                 the bundled CLI (Node 24, no dependencies)
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.1.0. MIT licence.
+Version 0.1.1. MIT licence.
