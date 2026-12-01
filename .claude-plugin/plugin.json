@@ -1,0 +1,28 @@
+{
+  "name": "rawrrr",
+  "displayName": "rawrrr — tiger feedback",
+  "version": "0.1.0",
+  "description": "rawrrr.io tiger feedback for Claude Code: the integrate skill adds the feedback widget to any project end to end; the feedback-loop skill triages widget tickets, talks to reporters, implements safe fixes and reviews PRs; the fb CLI holds the deterministic parts (projects, queue, routing, merge guards).",
+  "author": {
+    "name": "zengarden",
+    "url": "https://rawrrr.zengarden.space"
+  },
+  "homepage": "https://rawrrr.zengarden.space/docs",
+  "license": "MIT",
+  "keywords": [
+    "feedback",
+    "widget",
+    "github",
+    "triage",
+    "issues",
+    "loop"
+  ],
+  "network": {
+    "hosts": [
+      "rawrrr.zengarden.space",
+      "api.github.com",
+      "github.com"
+    ]
+  },
+  "repository": "https://github.com/rawrrr-io/rawrrr"
+}

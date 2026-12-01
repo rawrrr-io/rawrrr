@@ -1,0 +1,58 @@
+# rawrrr for Claude Code
+
+The Claude Code plugin for [rawrrr.io](https://rawrrr.zengarden.space): a pixel tiger feedback button
+for websites, apps and online books that files clear, reproducible reports as GitHub issues.
+
+- **`/rawrrr:integrate`** adds rawrrr to the project you have open: it signs you in, creates the
+  rawrrr project for your GitHub repo, puts the widget snippet into your app's shell, instruments the
+  UI with short descriptive events (so each report says what the user was doing), and checks the
+  installation. It asks before creating anything, deploying or filing a test report, and leaves the
+  changes for you to review.
+- **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
+  their language, routing to the right person, and in `full` mode small fixes with review and merge
+  guards.
+- **`fb`** is the small CLI both skills use. The plugin puts it on Claude's PATH.
+
+## Install
+
+You need Claude Code, Node 24+ and the GitHub CLI (`gh auth login`).
+
+```sh
+claude plugin marketplace add rawrrr-io/rawrrr
+claude plugin install rawrrr@rawrrr
+```
+
+Reload plugins (or restart Claude Code), then in your project's session:
+
+```
+/rawrrr:integrate
+```
+
+Or just say "integrate rawrrr using https://rawrrr.zengarden.space/integrate.md".
+
+## Your Anthropic key
+
+The widget's AI helpers run on your project's own Anthropic key. The skill never asks for it and
+never reads it: paste it in the rawrrr dashboard, or pipe it from your secret manager, for example
+`op read "op://vault/anthropic/credential" | fb key set prj_…`. Only the last four characters are
+ever shown.
+
+## The loop
+
+See [the docs](https://rawrrr.zengarden.space/docs/claude-code): `fb login`, `fb doctor`, then
+`/rawrrr:feedback-loop` interactively, `/loop /rawrrr:feedback-loop tick`, or
+`claude -p "/rawrrr:feedback-loop tick"` from cron or launchd.
+
+## Contents
+
+```
+.claude-plugin/        plugin.json and marketplace.json
+skills/integrate/      SKILL.md, instrument.md, frameworks.md
+skills/feedback-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
+agents/                triager, implementer, reviewer
+bin/fb                 the bundled CLI (Node 24, no dependencies)
+```
+
+This repository is generated; changes are made upstream and published here. Issues are welcome.
+
+Version 0.1.0. MIT licence.
