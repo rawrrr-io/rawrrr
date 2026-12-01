@@ -17,8 +17,8 @@ It approves only when there's no blocker or major finding.
 
 ## 2. AI persona reviews
 
-For each `ai:<role>` in the routing decision's `review` list (`fb route <p> <n> --json`), start a
-separate fresh `rawrrr:reviewer` with that persona's prompt (`fb config`, `personas[].prompt` for the
+For each `ai:<role>` in the routing decision's `review` list (`rawrrr-cli route <p> <n> --json`), start a
+separate fresh `rawrrr:reviewer` with that persona's prompt (`rawrrr-cli config`, `personas[].prompt` for the
 role) prepended as its focus. Same inputs, same JSON output. If the persona is missing or disabled
 for the project, treat that review as **not approved** and escalate.
 

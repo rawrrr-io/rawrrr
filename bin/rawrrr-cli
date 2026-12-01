@@ -40,6 +40,18 @@ var BOARD_STATUSES = [
   "Done",
   "Declined"
 ];
+function boardStatusOf(name) {
+  const n = (name ?? "").trim().toLowerCase();
+  return BOARD_STATUSES.find((s) => s.toLowerCase() === n) ?? null;
+}
+var BOARD_FIELDS = [
+  { name: "Priority", options: ["P0", "P1", "P2", "P3"] },
+  { name: "Category", options: TRIAGE_CATEGORIES },
+  { name: "Risk", options: RISKS },
+  { name: "Effort", options: ["S", "M", "L", "XL"] },
+  { name: "Site", options: null },
+  { name: "Decider", options: null }
+];
 var MARKER = {
   internal: "<!-- rawrrr:internal -->",
   reply: "<!-- rawrrr:reply -->",
@@ -90,7 +102,7 @@ var HttpClient = class {
   sleep;
   async request(method, path, body, extraHeaders = {}) {
     const url = new URL(path, this.opts.baseUrl).toString();
-    const headers = { accept: "application/json", "user-agent": this.opts.userAgent ?? "rawrrr-fb", ...extraHeaders };
+    const headers = { accept: "application/json", "user-agent": this.opts.userAgent ?? "rawrrr-cli", ...extraHeaders };
     if (body !== void 0) headers["content-type"] = "application/json";
     if (this.opts.token) headers.authorization = `Bearer ${this.opts.token}`;
     const retries = this.opts.retries ?? 4;
@@ -147,7 +159,7 @@ var AgentApi = class {
   constructor(opts) {
     this.http = new HttpClient(opts);
   }
-  /** No request = the plain `fb login` body `{}` (the platform reads it as scopes ["loop"]). */
+  /** No request = the plain `rawrrr-cli login` body `{}` (the platform reads it as scopes ["loop"]). */
   deviceStart(req) {
     return this.http.post("/agent/device/start", req ?? {});
   }
@@ -453,6 +465,151 @@ async function setFields(gh, p, number, u) {
     }
   } else if (u.effort || u.priority || u.decider) skipped.push("effort/priority/decider need a linked board");
   return { labels: add, boardFields: boardFieldsSet, skipped };
+}
+
+// src/boardSetup.ts
+var BOARD_FRAGMENT = `fragment RawrrrBoard on ProjectV2 { id number title url closed
+  owner { __typename ... on Organization { login } ... on User { login } }
+  items { totalCount }
+  fields(first: 50) { nodes { ... on ProjectV2FieldCommon { id name } ... on ProjectV2SingleSelectField { id name options { id name } } } }
+  repositories(first: 50) { nodes { nameWithOwner } } }`;
+function scopeHint(e) {
+  const m = e.message ?? String(e);
+  if (/INSUFFICIENT_SCOPES|required scopes|read:project|scope.*project/i.test(m + (e.stderr ?? "")))
+    return new Error("your gh login can't use GitHub Projects yet: run `gh auth refresh -s project` (it opens the browser), then try again");
+  return e instanceof Error ? e : new Error(m);
+}
+function wouldAdd(fields) {
+  const byName = (n) => fields.find((f) => f?.name && f.name.toLowerCase() === n.toLowerCase());
+  const out = [];
+  const status = byName("Status");
+  if (!status) out.push("Status field");
+  else for (const s of BOARD_STATUSES) if (!(status.options ?? []).some((o) => boardStatusOf(o.name) === s)) out.push(`lane "${s}"`);
+  for (const f of BOARD_FIELDS) if (!byName(f.name)) out.push(`field "${f.name}"`);
+  return out;
+}
+function candidate(n, repo, linkedNodeId) {
+  const status = n.fields.nodes.find((f) => f?.name?.toLowerCase() === "status");
+  return {
+    id: n.id,
+    number: n.number,
+    title: n.title,
+    url: n.url,
+    owner: n.owner.login,
+    ownerType: n.owner.__typename === "Organization" ? "Organization" : "User",
+    linkedToRepo: n.repositories.nodes.some((r) => r?.nameWithOwner.toLowerCase() === repo.toLowerCase()),
+    linkedToProject: n.id === linkedNodeId,
+    items: n.items.totalCount,
+    lanes: (status?.options ?? []).map((o) => o.name),
+    wouldAdd: wouldAdd(n.fields.nodes)
+  };
+}
+async function discoverBoards(gh, repo, linkedNodeId) {
+  const { owner, name } = splitRepo(repo);
+  let r;
+  try {
+    r = await gh.graphql(
+      `query($owner: String!, $name: String!) {
+        repository(owner: $owner, name: $name) { projectsV2(first: 50) { nodes { ...RawrrrBoard } } }
+        repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectsV2(first: 50) { nodes { ...RawrrrBoard } } } } }
+      ${BOARD_FRAGMENT}`,
+      { owner, name }
+    );
+  } catch (e) {
+    throw scopeHint(e);
+  }
+  const seen = /* @__PURE__ */ new Map();
+  for (const n of [...r.repository?.projectsV2.nodes ?? [], ...r.repositoryOwner?.projectsV2?.nodes ?? []]) if (n && !n.closed) seen.set(n.id, n);
+  const list = [...seen.values()].map((n) => candidate(n, repo, linkedNodeId));
+  return list.sort((a, b) => Number(b.linkedToProject) - Number(a.linkedToProject) || Number(b.linkedToRepo) - Number(a.linkedToRepo) || a.title.localeCompare(b.title));
+}
+function recommend(boards) {
+  const mine = boards.find((b) => b.linkedToProject);
+  if (mine) return { action: "keep", board: mine.url, reason: `"${mine.title}" is already linked to this project` };
+  const linked = boards.filter((b) => b.linkedToRepo);
+  if (linked.length === 1) return { action: "link", board: linked[0].url, reason: `"${linked[0].title}" is the board this repo already uses` };
+  if (linked.length > 1) return { action: "ask", reason: `the repo is linked to ${linked.length} boards; ask which one the team works from` };
+  return {
+    action: "ask",
+    reason: boards.length ? `${boards.length} board(s) of ${boards[0].owner}, none linked to this repo: offer one of them, a new board, or no board` : "no boards yet: offer a new board (drag cards to approve) or no board (labels)"
+  };
+}
+async function resolveBoard(gh, ref) {
+  if (/^PVT_[\w-]+$/.test(ref)) {
+    const r2 = await gh.graphql(`query($id: ID!) { node(id: $id) { ... on ProjectV2 { id title url } } }`, { id: ref }).catch((e) => {
+      throw scopeHint(e);
+    });
+    if (!r2.node?.id) throw new Error(`no board ${ref}`);
+    return r2.node;
+  }
+  const m = /github\.com\/(orgs|users)\/([^/\s]+)\/projects\/(\d+)/.exec(ref);
+  if (!m) throw new Error(`not a board: ${ref} (use its URL, e.g. https://github.com/orgs/acme/projects/3)`);
+  const kind = m[1] === "orgs" ? "organization" : "user";
+  const r = await gh.graphql(`query($login: String!, $n: Int!) { ${kind}(login: $login) { projectV2(number: $n) { id title url } } }`, { login: m[2], n: Number(m[3]) }).catch((e) => {
+    throw scopeHint(e);
+  });
+  const p = r[kind]?.projectV2;
+  if (!p) throw new Error(`no board ${ref} (or your gh login can't see it)`);
+  return p;
+}
+var LANE_COLORS = {
+  Inbox: "GRAY",
+  Triage: "BLUE",
+  "Needs decision": "ORANGE",
+  "Waiting for reporter": "YELLOW",
+  Ready: "GREEN",
+  "In progress": "PURPLE",
+  "In review": "PINK",
+  Done: "GREEN",
+  Declined: "RED"
+};
+async function createBoard(gh, repo, title) {
+  const { owner, name } = splitRepo(repo);
+  try {
+    const ids = await gh.graphql(
+      `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id owner { id } } }`,
+      { owner, name }
+    );
+    if (!ids.repository) throw new Error(`repo ${repo} not found (or your gh login can't see it)`);
+    const created = await gh.graphql(
+      `mutation($input: CreateProjectV2Input!) { createProjectV2(input: $input) { projectV2 { id number title url
+        fields(first: 50) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } } } } }`,
+      { input: { ownerId: ids.repository.owner.id, repositoryId: ids.repository.id, title } }
+    );
+    const p = created.createProjectV2.projectV2;
+    const status = p.fields.nodes.find((f) => f?.name === "Status");
+    if (status?.id) {
+      await gh.graphql(
+        `mutation($input: UpdateProjectV2FieldInput!) { updateProjectV2Field(input: $input) { projectV2Field { ... on ProjectV2SingleSelectField { id } } } }`,
+        { input: { fieldId: status.id, singleSelectOptions: BOARD_STATUSES.map((s) => ({ name: s, color: LANE_COLORS[s] ?? "GRAY", description: "" })) } }
+      );
+    }
+    return { id: p.id, number: p.number, title: p.title, url: p.url };
+  } catch (e) {
+    throw scopeHint(e);
+  }
+}
+async function linkBoardToRepo(gh, boardId, repo) {
+  const { owner, name } = splitRepo(repo);
+  try {
+    const r = await gh.graphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }`, { owner, name });
+    if (!r.repository) return false;
+    await gh.graphql(`mutation($p: ID!, $r: ID!) { linkProjectV2ToRepository(input: { projectId: $p, repositoryId: $r }) { repository { id } } }`, { p: boardId, r: r.repository.id });
+    return true;
+  } catch {
+    return false;
+  }
+}
+function boardsText(boards, rec) {
+  const lines = boards.map((b) => {
+    const tags = [b.linkedToProject ? "linked to this project" : "", b.linkedToRepo ? "linked to the repo" : "", `${b.items} card(s)`, b.ownerType === "User" ? "personal account" : ""].filter(Boolean);
+    return [
+      `${b.title}  ${b.url}  (${tags.join(", ")})`,
+      `  lanes: ${b.lanes.join(" \xB7 ") || "none"}`,
+      `  linking adds: ${b.wouldAdd.length ? b.wouldAdd.join(", ") : "nothing"}`
+    ].join("\n");
+  });
+  return [...lines.length ? lines : ["no open boards for this repo or its owner"], "", `recommendation: ${rec.action}${"board" in rec ? ` ${rec.board}` : ""} (${rec.reason})`].join("\n");
 }
 
 // src/checkouts.ts
@@ -1626,7 +1783,7 @@ async function collectCandidates(gh, config, onlyProject) {
             title: issue.title,
             url: issue.url,
             state: issue.state,
-            status: BOARD_STATUSES.includes(status ?? "") ? status : null,
+            status: boardStatusOf(status),
             priority: field("Priority"),
             boardIndex: pos,
             boardItemId: node.id,
@@ -1678,33 +1835,38 @@ async function collectCandidates(gh, config, onlyProject) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.1" : "dev";
-var HELP = `fb ${VERSION} \u2014 rawrrr feedback-loop helpers
+var VERSION = true ? "0.1.2" : "dev";
+var HELP = `rawrrr-cli ${VERSION} \u2014 rawrrr feedback-loop helpers
 
-  fb login [--server URL] [--integrate [--name N]]   device-code login; stores the agent token (0600)
+  rawrrr-cli login [--server URL] [--integrate [--name N]]   device-code login; stores the agent token (0600)
                                                 --integrate: scopes loop + projects (a workspace owner approves)
-  fb doctor [--save]                            check gh auth, token, checkouts (--save writes detected checkouts)
-  fb config                                     projects, people, rules, personas for the token's scope
-  fb next [--project P] [--limit N]             next item: In progress \u2192 Ready \u2192 new replies/commands \u2192 Inbox
-  fb ticket <project> <issue>                   issue + thread (fenced, untrusted), triage, routing, commands
-  fb route <project> <issue> [--triage FILE]    assignee and reason (POST /agent/route)
-  fb set <project> <issue> [--category C] [--risk R] [--effort E] [--priority P0..P3] [--decider LOGIN]
-  fb status <project> <issue> <Status>          ${BOARD_STATUSES.join(" | ")}
-  fb comment <project> <issue> --as-bot --kind reply|internal --body-file FILE|- [--triage FILE] [--loop JSON|@FILE]
-  fb attachments <project> <issue> [--out DIR]  private screenshot + context, downloaded locally
-  fb guard <pr-url|owner/repo#N>                merge guards (\xA711.6); exit 0 pass, 1 fail
-  fb usage [--project P --issue N --job J --cost USD --outcome O --detail TEXT]   job report (no --job: heartbeat)
-  fb lock acquire|release|status [--ttl-min 90] [--id ID]   tick lock for unattended runs
+  rawrrr-cli doctor [--save]                    check gh auth, token, checkouts (--save writes detected checkouts)
+  rawrrr-cli config                             projects, people, rules, personas for the token's scope
+  rawrrr-cli next [--project P] [--limit N]     next item: In progress \u2192 Ready \u2192 new replies/commands \u2192 Inbox
+  rawrrr-cli ticket <project> <issue>           issue + thread (fenced, untrusted), triage, routing, commands
+  rawrrr-cli route <project> <issue> [--triage FILE]    assignee and reason (POST /agent/route)
+  rawrrr-cli set <project> <issue> [--category C] [--risk R] [--effort E] [--priority P0..P3] [--decider LOGIN]
+  rawrrr-cli status <project> <issue> <Status>  ${BOARD_STATUSES.join(" | ")}
+  rawrrr-cli comment <project> <issue> --as-bot --kind reply|internal --body-file FILE|- [--triage FILE] [--loop JSON|@FILE]
+  rawrrr-cli attachments <project> <issue> [--out DIR]  private screenshot + context, downloaded locally
+  rawrrr-cli guard <pr-url|owner/repo#N>        merge guards (\xA711.6); exit 0 pass, 1 fail
+  rawrrr-cli usage [--project P --issue N --job J --cost USD --outcome O --detail TEXT]   job report (no --job: heartbeat)
+  rawrrr-cli lock acquire|release|status [--ttl-min 90] [--id ID]   tick lock for unattended runs
 
-Integration (token from \`fb login --integrate\`, SPEC \xA711.8):
-  fb repos [--repo owner/name]                  repos the bot covers; exit 1 + install link when --repo is missing
-  fb project list
-  fb project create --name N --site URL [--site URL\u2026] --issue-repo o/r [--fallback-repo o/r] [--code-repo o/r]
+Integration (token from \`rawrrr-cli login --integrate\`, SPEC \xA711.8):
+  rawrrr-cli repos [--repo owner/name]          repos the bot covers; exit 1 + install link when --repo is missing
+  rawrrr-cli project list
+  rawrrr-cli project create --name N --site URL [--site URL\u2026] --issue-repo o/r [--fallback-repo o/r] [--code-repo o/r]
                                                 idempotent; --site is https://host[/path-prefix/] or origin+/prefix
-  fb project update <id> [--name N] [--site URL\u2026] [--issue-repo o/r] [--fallback-repo o/r|none] [--code-repo o/r|none] [--settings JSON|@FILE]
-  fb project check <id> [--wait [--timeout 600] [--interval 10]] [--repair]   install checklist; --wait polls until the widget pinged
-  fb project snippet <id>                       the exact snippet (stub + script tag)
-  fb key set <id> < key                         Anthropic key from stdin only (refuses a terminal); prints last4
+  rawrrr-cli project update <id> [--name N] [--site URL\u2026] [--issue-repo o/r] [--fallback-repo o/r|none] [--code-repo o/r|none] [--settings JSON|@FILE]
+  rawrrr-cli project check <id> [--wait [--timeout 600] [--interval 10]] [--repair]   install checklist; --wait polls until the widget pinged
+  rawrrr-cli project snippet <id>               the exact snippet (stub + script tag)
+  rawrrr-cli key set <id> < key                 Anthropic key from stdin only (refuses a terminal); prints last4
+  rawrrr-cli board list <id>                    boards that could serve the project, what linking adds, a recommendation
+  rawrrr-cli board create <id> [--title T]      new board in the repo owner's account with rawrrr's lanes, linked
+  rawrrr-cli board link <id> <board-url|PVT_\u2026>  use an existing board: adds missing lanes and fields, keeps the rest
+  rawrrr-cli board unlink <id>                  back to labels (the board itself is left as it is)
+                                                list and create use your gh login (scope project: gh auth refresh -s project)
 
 Every command takes --json. Server: --server, $RAWRRR_SERVER, stored credentials, or https://rawrrr.zengarden.space.
 <project> is a project id (prj_\u2026), its name, or its issue repo.`;
@@ -1734,8 +1896,8 @@ var Ctx = class {
     if (this.apiInst) return this.apiInst;
     const creds = loadCredentials(this.io.env);
     const token = resolveToken(this.io.env, creds);
-    if (!token) throw new Error("not logged in: run `fb login`");
-    this.apiInst = new AgentApi({ baseUrl: resolveServer(flagStr(this.args, "server"), this.io.env, creds), token, fetch: this.io.fetch, userAgent: `rawrrr-fb/${VERSION}` });
+    if (!token) throw new Error("not logged in: run `rawrrr-cli login`");
+    this.apiInst = new AgentApi({ baseUrl: resolveServer(flagStr(this.args, "server"), this.io.env, creds), token, fetch: this.io.fetch, userAgent: `rawrrr-cli/${VERSION}` });
     return this.apiInst;
   }
   async config() {
@@ -1760,7 +1922,7 @@ function readInput(path) {
 }
 async function cmdLogin(c) {
   const server = resolveServer(flagStr(c.args, "server"), c.io.env, null);
-  const api = new AgentApi({ baseUrl: server, fetch: c.io.fetch, userAgent: `rawrrr-fb/${VERSION}` });
+  const api = new AgentApi({ baseUrl: server, fetch: c.io.fetch, userAgent: `rawrrr-cli/${VERSION}` });
   const show = (s) => {
     c.io.err(`Open ${s.verificationUrl} and enter the code: ${s.userCode}
 (waiting for approval, expires in ${Math.round(s.expiresInSec / 60)} min)`);
@@ -1802,7 +1964,7 @@ async function cmdDoctor(c) {
   const creds = loadCredentials(c.io.env);
   const mode = credentialsMode(c.io.env);
   if (c.io.env.RAWRRR_TOKEN) add("token", "ok", "from $RAWRRR_TOKEN");
-  else if (!creds) add("token", "fail", "no agent token \u2014 run `fb login`");
+  else if (!creds) add("token", "fail", "no agent token \u2014 run `rawrrr-cli login`");
   else add("token", mode === 384 ? "ok" : "fail", `stored in ${configDir(c.io.env)}/credentials.json, mode ${mode?.toString(8)}${mode === 384 ? "" : " (must be 600: chmod 600 it)"}`);
   let config = null;
   if (creds || c.io.env.RAWRRR_TOKEN) {
@@ -1978,7 +2140,7 @@ async function cmdStatus(c) {
   return 0;
 }
 async function cmdComment(c) {
-  if (c.args.flags["as-bot"] !== true) throw new UsageError("fb comment posts only as the bot: pass --as-bot");
+  if (c.args.flags["as-bot"] !== true) throw new UsageError("rawrrr-cli comment posts only as the bot: pass --as-bot");
   const kind = flagStr(c.args, "kind");
   if (kind !== "reply" && kind !== "internal") throw new UsageError("--kind must be reply or internal");
   const bodyFile = flagStr(c.args, "body-file");
@@ -2114,7 +2276,7 @@ async function cmdLock(c) {
     c.emit({ held: active, lock: l }, () => active ? `held until ${l.expiresAt}` : "free");
     return 0;
   }
-  throw new UsageError("fb lock acquire|release|status");
+  throw new UsageError("rawrrr-cli lock acquire|release|status");
 }
 async function cmdRepos(c) {
   const r = await c.api().repos();
@@ -2136,7 +2298,7 @@ async function projectId(c, ref) {
   const all = await c.api().projects();
   const l = ref.toLowerCase();
   const hits = all.filter((p) => p.name.toLowerCase() === l || p.issueRepo.toLowerCase() === l);
-  if (hits.length !== 1) throw new UsageError(hits.length ? `"${ref}" matches ${hits.length} projects; use the id` : `no project "${ref}" (see \`fb project list\`)`);
+  if (hits.length !== 1) throw new UsageError(hits.length ? `"${ref}" matches ${hits.length} projects; use the id` : `no project "${ref}" (see \`rawrrr-cli project list\`)`);
   return hits[0].id;
 }
 function optRepo(c, flag) {
@@ -2222,13 +2384,55 @@ async function cmdProject(c) {
     c.emit({ project: id, snippet }, () => snippet);
     return 0;
   }
-  throw new UsageError("fb project list|create|update|check|snippet");
+  throw new UsageError("rawrrr-cli project list|create|update|check|snippet");
+}
+async function projectById(c, ref) {
+  const id = await projectId(c, ref);
+  const p = (await c.api().projects()).find((x) => x.id === id);
+  if (!p) throw new UsageError(`no project ${id} for this token`);
+  return p;
+}
+async function cmdBoard(c) {
+  const action = c.args.positionals[1];
+  if (!action || !["list", "create", "link", "unlink"].includes(action)) throw new UsageError("rawrrr-cli board list|create|link|unlink <id>");
+  const p = await projectById(c, need(c.args, 2, "<id>"));
+  const linked = (board2, extra = {}) => c.emit({ project: p.id, board: board2, ...extra }, () => board2 ? `${p.id}: board "${board2.title}" ${board2.url}` : `${p.id}: no board; status lives in rawrrr:<status> labels`);
+  if (action === "list") {
+    const boards = await discoverBoards(c.gh, p.issueRepo, p.board?.projectNodeId ?? null);
+    const rec = recommend(boards);
+    c.emit({ project: p.id, issueRepo: p.issueRepo, current: p.board, boards, recommendation: rec }, () => boardsText(boards, rec));
+    return 0;
+  }
+  if (action === "unlink") {
+    const u = await c.api().updateProject(p.id, { board: null });
+    linked(u.board);
+    return 0;
+  }
+  let board;
+  let created = false;
+  if (action === "create") {
+    if (p.board) throw new UsageError(`${p.id} already uses "${p.board.title}" (${p.board.url}); unlink it first`);
+    board = await createBoard(c.gh, p.issueRepo, flagStr(c.args, "title") ?? `${p.name} feedback`);
+    created = true;
+  } else {
+    board = await resolveBoard(c.gh, need(c.args, 3, "<board-url>"));
+  }
+  const repoLinked = created || await linkBoardToRepo(c.gh, board.id, p.issueRepo);
+  try {
+    const u = await c.api().updateProject(p.id, { board: { projectNodeId: board.id } });
+    linked(u.board, { created, repoLinked });
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 400)
+      throw new Error(`${e.message} The rawrrr bot reaches boards owned by an organisation it is installed on; ${created ? `the new board ${board.url} stays, delete it on GitHub if you don't want it, ` : ""}or choose no board.`);
+    throw e;
+  }
+  return 0;
 }
 var MAX_KEY_CHARS = 512;
 async function cmdKey(c) {
-  if (c.args.positionals[1] !== "set") throw new UsageError("fb key set <id> < key-from-your-secret-manager");
+  if (c.args.positionals[1] !== "set") throw new UsageError("rawrrr-cli key set <id> < key-from-your-secret-manager");
   const stdin = c.io.stdin ?? processStdin;
-  if (stdin.isTTY) throw new UsageError("fb key set reads the key from stdin only; pipe it from your secret manager (e.g. `op read \u2026 | fb key set <id>`), or paste it in the dashboard");
+  if (stdin.isTTY) throw new UsageError("rawrrr-cli key set reads the key from stdin only; pipe it from your secret manager (e.g. `op read \u2026 | rawrrr-cli key set <id>`), or paste it in the dashboard");
   const id = await projectId(c, need(c.args, 2, "<id>"));
   const key = (await stdin.read()).trim();
   if (!key) throw new UsageError("no key on stdin");
@@ -2253,7 +2457,8 @@ var COMMANDS2 = {
   lock: cmdLock,
   repos: cmdRepos,
   project: cmdProject,
-  key: cmdKey
+  key: cmdKey,
+  board: cmdBoard
 };
 async function main(argv, io) {
   const args = parseArgs(argv);
@@ -2282,15 +2487,15 @@ ${HELP}`);
     return await fn(c);
   } catch (e) {
     let msg = e.message;
-    if (e instanceof HttpError && e.status === 403 && ["repos", "project", "key"].includes(cmd) && e.code !== "limit_reached")
-      msg += " (these commands need a token with the projects scope: run `fb login --integrate`; a workspace owner approves it)";
+    if (e instanceof HttpError && e.status === 403 && ["repos", "project", "key", "board"].includes(cmd) && e.code !== "limit_reached")
+      msg += " (these commands need a token with the projects scope: run `rawrrr-cli login --integrate`; a workspace owner approves it)";
     if (c.json) io.out(JSON.stringify({ error: msg }));
-    io.err(`fb ${cmd}: ${msg}`);
+    io.err(`rawrrr-cli ${cmd}: ${msg}`);
     return 2;
   }
 }
 
-// src/fb.ts
+// src/rawrrr-cli.ts
 var code = await main(process.argv.slice(2), {
   out: (s) => process.stdout.write(s.endsWith("\n") ? s : s + "\n"),
   err: (s) => process.stderr.write(s.endsWith("\n") ? s : s + "\n"),

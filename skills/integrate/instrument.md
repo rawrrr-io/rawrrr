@@ -130,7 +130,7 @@ it has exports). In a project without TypeScript, skip the types.
   the query), theme or font changed, sidebar toggled, language switched, a playground or audio player
   started and failed. Put the script in the theme's custom JS file or the base template.
 
-## Self-check (do this before step 8 is done)
+## Self-check (do this before step 9 is done)
 
 Run the app, click through every main screen and the main actions, trigger one failure (e.g. go
 offline, submit an invalid form), then read `Rawrrr.timeline()`:

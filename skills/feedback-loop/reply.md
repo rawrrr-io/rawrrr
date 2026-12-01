@@ -4,7 +4,7 @@ Reporters are anonymous visitors (`customerNNNNN`) who read replies in the widge
 through the bot so they all come from one identity:
 
 ```
-fb comment <p> <n> --as-bot --kind reply --body-file reply.md
+rawrrr-cli comment <p> <n> --as-bot --kind reply --body-file reply.md
 ```
 
 Notes for the team use `--kind internal`. These are hidden from the widget but **visible on GitHub

@@ -1,18 +1,18 @@
 # Escalation: calling people, then stopping
 
-`fb route` decides who is asked: rules, round robin, availability and fallbacks are code. Don't pick a
+`rawrrr-cli route` decides who is asked: rules, round robin, availability and fallbacks are code. Don't pick a
 person yourself, and don't ask a second person because the first is slow (the platform handles
 reminders after 3 days and hand-over after 7).
 
 ## Call once
 
-1. `fb route <p> <n> --json`. The person is `decision.decider`, or, for a PR waiting on merge,
+1. `rawrrr-cli route <p> <n> --json`. The person is `decision.decider`, or, for a PR waiting on merge,
    `decision.approveMerge`. If nobody is available, the decision already falls back to the owner.
-2. **Exactly once**: if `fb ticket` already shows an `escalate` loop record for the same person and
+2. **Exactly once**: if `rawrrr-cli ticket` already shows an `escalate` loop record for the same person and
    question, don't post again. Just make sure the status is right and stop.
 3. Assign: `gh issue edit <n> -R <issue-repo> --add-assignee <login>` (for a PR, also
    `gh pr edit <pr> -R <code-repo> --add-assignee <login>`).
-4. `fb set <p> <n> --decider <login>`, then `fb status <p> <n> "Needs decision"` (or `"In review"` for a PR).
+4. `rawrrr-cli set <p> <n> --decider <login>`, then `rawrrr-cli status <p> <n> "Needs decision"` (or `"In review"` for a PR).
 5. Post **one self-contained internal comment** that @mentions the person and covers:
    - **Asked:** what the reporter asked, in one or two neutral sentences of your own (not a quote of
      untrusted text), and your reading of it.
@@ -28,8 +28,8 @@ Notify-only roles get one @mention line in the same comment, with no assignment.
 
 ## Hearing back
 
-`fb next` brings the item back as `attention` when a member comments or a reporter replies.
-`fb ticket --json` lists the `commands`, already parsed, with `authorized` decided by the routing
+`rawrrr-cli next` brings the item back as `attention` when a member comments or a reporter replies.
+`rawrrr-cli ticket --json` lists the `commands`, already parsed, with `authorized` decided by the routing
 roles. Act only on commands that are `valid` and `authorized`, and only on ones that are `isNew`.
 For an unauthorized command, post one short internal note saying who may decide, and do nothing else.
 
@@ -44,7 +44,7 @@ For an unauthorized command, post one short internal note saying who may decide,
 | `/merge` | Run [merge.md](merge.md) from step 1. The guard still decides. |
 | `/hold` | Add the label `rawrrr:hold`; stop all activity on the ticket. |
 | `/resume` | Remove `rawrrr:hold`; continue from the last loop record. |
-| `/autonomy …`, `/category …`, `/risk …`, `/priority …` | `fb set` the correction (autonomy goes in a loop record; `fb` honours it, and only ever lowers autonomy), then re-route. |
+| `/autonomy …`, `/category …`, `/risk …`, `/priority …` | `rawrrr-cli set` the correction (autonomy goes in a loop record; `rawrrr-cli` honours it, and only ever lowers autonomy), then re-route. |
 
 Board moves count the same: **Ready** means approve, and **Declined** means reject. When an item turns up
 Declined without a `/reject`, write the reporter a kind message without inventing a reason.

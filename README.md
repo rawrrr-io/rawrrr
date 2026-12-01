@@ -4,14 +4,15 @@ The Claude Code plugin for [rawrrr.io](https://rawrrr.zengarden.space): a pixel 
 for websites, apps and online books that files clear, reproducible reports as GitHub issues.
 
 - **`/rawrrr:integrate`** adds rawrrr to the project you have open: it signs you in, creates the
-  rawrrr project for your GitHub repo, puts the widget snippet into your app's shell, instruments the
+  rawrrr project for your GitHub repo, offers a GitHub Projects board (an existing one, a new one or
+  none), puts the widget snippet into your app's shell, instruments the
   UI with short descriptive events (so each report says what the user was doing), and checks the
   installation. It confirms the plan before creating the project and asks before filing a test report;
   committing and deploying follow your project's own rules and routine.
 - **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.
-- **`fb`** is the small CLI both skills use. The plugin puts it on Claude's PATH.
+- **`rawrrr-cli`** is the small CLI both skills use. The plugin puts it on Claude's PATH.
 
 ## Install
 
@@ -34,12 +35,12 @@ Or just say "integrate rawrrr using https://rawrrr.zengarden.space/integrate.md"
 
 The widget's AI helpers run on your project's own Anthropic key. The skill never asks for it and
 never reads it: paste it in the rawrrr dashboard, or pipe it from your secret manager, for example
-`op read "op://vault/anthropic/credential" | fb key set prj_…`. Only the last four characters are
+`op read "op://vault/anthropic/credential" | rawrrr-cli key set prj_…`. Only the last four characters are
 ever shown.
 
 ## The loop
 
-See [the docs](https://rawrrr.zengarden.space/docs/claude-code): `fb login`, `fb doctor`, then
+See [the docs](https://rawrrr.zengarden.space/docs/claude-code): `rawrrr-cli login`, `rawrrr-cli doctor`, then
 `/rawrrr:feedback-loop` interactively, `/loop /rawrrr:feedback-loop tick`, or
 `claude -p "/rawrrr:feedback-loop tick"` from cron or launchd.
 
@@ -50,9 +51,9 @@ See [the docs](https://rawrrr.zengarden.space/docs/claude-code): `fb login`, `fb
 skills/integrate/      SKILL.md, instrument.md, frameworks.md
 skills/feedback-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
 agents/                triager, implementer, reviewer
-bin/fb                 the bundled CLI (Node 24, no dependencies)
+bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 ```
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.1.1. MIT licence.
+Version 0.1.2. MIT licence.

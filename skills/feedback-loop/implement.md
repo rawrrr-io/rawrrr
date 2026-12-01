@@ -1,13 +1,13 @@
 # Implementation (mode `full` only)
 
-Only for items that `fb next` returns as `ready` or `resume`, in projects whose mode is `full`. If
+Only for items that `rawrrr-cli next` returns as `ready` or `resume`, in projects whose mode is `full`. If
 `effectiveAutonomy` is `ask` and no authorized `/approve` and no move to Ready happened since the
 plan, stop and escalate instead.
 
 ## 1. Prepare
 
-- `fb status <p> <n> "In progress"`.
-- Use the checkout from `fb ticket` (`checkout`). Fetch the latest: `git -C <checkout> fetch origin`.
+- `rawrrr-cli status <p> <n> "In progress"`.
+- Use the checkout from `rawrrr-cli ticket` (`checkout`). Fetch the latest: `git -C <checkout> fetch origin`.
 - Create a **worktree** under `~/.rawrrr/worktrees/`, on a branch named `rawrrr/<issue>-<slug>`. The
   slug is 2 to 5 lowercase words of your own (never reporter text), `[a-z0-9-]` only:
   ```
@@ -55,7 +55,7 @@ commit unsigned. Pause the job:
    signing was declined; the change is ready in the worktree and will be retried on the next run."
    Add `--loop '{"step":"signing-paused"}'`.
 2. Leave Status at `In progress` and keep the worktree.
-3. `fb usage … --job implement --outcome skipped --detail "signing declined"` and move on. The next
+3. `rawrrr-cli usage … --job implement --outcome skipped --detail "signing declined"` and move on. The next
    run resumes from here.
 
 ## 4. Draft PR
@@ -83,8 +83,8 @@ Fixes <issue-repo>#<issue>
 <sub>Opened by the rawrrr feedback loop. Review: rawrrr/review status.</sub>
 ```
 
-The `Fixes owner/repo#N` line is required: `fb guard` uses it to find the ticket.
+The `Fixes owner/repo#N` line is required: `rawrrr-cli guard` uses it to find the ticket.
 
-Record the step: `fb comment <p> <n> --as-bot --kind internal --body-file note.md --loop '{"step":"implement","pr":"<url>"}'`,
-set `fb status <p> <n> "In review"`, and send a short reply to the reporter ("a fix is being reviewed").
+Record the step: `rawrrr-cli comment <p> <n> --as-bot --kind internal --body-file note.md --loop '{"step":"implement","pr":"<url>"}'`,
+set `rawrrr-cli status <p> <n> "In review"`, and send a short reply to the reporter ("a fix is being reviewed").
 Then go to [review.md](review.md).

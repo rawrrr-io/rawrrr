@@ -5,8 +5,8 @@ project's vision, and when you are unsure, ask the reporter or a human rather th
 
 ## 1. Gather (read-only)
 
-- `fb ticket <p> <n> --json`: body, thread, labels, `meta.language`, earlier loop records.
-- `fb attachments <p> <n>`: screenshot, context and the **Last moments** timeline (the app's own
+- `rawrrr-cli ticket <p> <n> --json`: body, thread, labels, `meta.language`, earlier loop records.
+- `rawrrr-cli attachments <p> <n>`: screenshot, context and the **Last moments** timeline (the app's own
   `story` events merged with clicks, console and network, times relative to the report). Look at the
   screenshot, and read the timeline first: it shows what the reporter was doing and what failed just
   before they reported, so use it to reproduce, locate the affected code and judge the category.
@@ -38,7 +38,7 @@ JSON and nothing else (SPEC §10.1):
 
 Check it yourself before using it: is the category honest, is the risk at least what the paths imply
 (auth, data, payments, dependencies, CI or migrations are `high`), and is the confidence earned?
-Write it to a file. `fb route <p> <n> --triage <file>` rejects any shape that doesn't match.
+Write it to a file. `rawrrr-cli route <p> <n> --triage <file>` rejects any shape that doesn't match.
 
 Category guide:
 
@@ -58,25 +58,25 @@ lead to different fixes, or when the confidence is below 0.7.
 
 ## 3. Record and route
 
-1. `fb route <p> <n> --triage triage.json --json`, which gives the decider, approvers, reviewers,
+1. `rawrrr-cli route <p> <n> --triage triage.json --json`, which gives the decider, approvers, reviewers,
    notify list and `effectiveAutonomy`.
-2. `fb set <p> <n> --category <c> --risk <r> --effort <S|M|L> --priority <P0..P3> --decider <login>`.
+2. `rawrrr-cli set <p> <n> --category <c> --risk <r> --effort <S|M|L> --priority <P0..P3> --decider <login>`.
    Priority: P0 means broken for many or data at risk; P1 means a main flow is broken; P2 is normal;
    P3 is cosmetic or nice to have.
 3. Post an internal note with the reasoning, carrying the record:
-   `fb comment <p> <n> --as-bot --kind internal --body-file note.md --triage triage.json`.
+   `rawrrr-cli comment <p> <n> --as-bot --kind internal --body-file note.md --triage triage.json`.
 
 ## 4. Act on the decision
 
 | Situation | Do |
 |---|---|
 | `questions_for_reporter` not empty, or `needs-info` | Reply with the questions (at most 3, one message). Status `Waiting for reporter`. Record `--loop '{"step":"asked"}'`. |
-| `duplicate` and confident | Reply pointing to the other ticket (link only if it is public). Internal note. `gh issue close <n> -R <repo> --reason "not planned"`, and `fb set --category duplicate`. |
+| `duplicate` and confident | Reply pointing to the other ticket (link only if it is public). Internal note. `gh issue close <n> -R <repo> --reason "not planned"`, and `rawrrr-cli set --category duplicate`. |
 | `question` you can answer from the docs or code | Reply with the answer. Status `Done` only when fully answered; otherwise `Needs decision`. |
 | `off-vision`, `complex-feature`, `not-actionable`, `vision_fit` not `fits`, risk `high`, confidence < 0.7, or `questions_for_humans` | Short reply (received, the team will look). Then [escalate.md](escalate.md) to the decider, with a recommendation. |
 | `simple-fix`/`bug` and mode `triage` | Reply. [escalate.md](escalate.md) with the plan, so a human can approve it or pick it up. |
 | `simple-fix`/`bug`, mode `full`, `effectiveAutonomy` = `ask` | Reply. [escalate.md](escalate.md) with the plan and `/approve` as the asked command. |
-| `simple-fix`/`bug`, mode `full`, `effectiveAutonomy` = `review` or `unattended` | Reply ("planned"). Status `Ready`. Record `--loop '{"step":"planned"}'`. It comes back from `fb next` as `ready`. |
+| `simple-fix`/`bug`, mode `full`, `effectiveAutonomy` = `review` or `unattended` | Reply ("planned"). Status `Ready`. Record `--loop '{"step":"planned"}'`. It comes back from `rawrrr-cli next` as `ready`. |
 
 Notify-only roles (`decision.notify`) get one @mention in the internal note, and no assignment.
 

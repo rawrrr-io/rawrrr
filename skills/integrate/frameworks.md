@@ -1,6 +1,6 @@
 # Where the snippet goes
 
-`fb project snippet <id>` prints two lines: the **stub** (`<script>window.Rawrrr=…</script>`) and the
+`rawrrr-cli project snippet <id>` prints two lines: the **stub** (`<script>window.Rawrrr=…</script>`) and the
 **script tag** (`<script src="https://rawrrr.zengarden.space/rawrrr.js" data-project="prj_…" defer></script>`).
 
 - Put both in the `<head>` of the one shell or base layout that **every** page uses, the stub first
