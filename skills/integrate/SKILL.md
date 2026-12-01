@@ -80,12 +80,15 @@ go to step 5. Otherwise send **one** message with the plan and wait for the user
 - **Fallback repo** (public issue repo only, optional): a private repo behind "Send privately
   instead".
 - **Code repo:** only if the code lives in another repo than the issues.
+- **Language:** what tickets and the bot's replies are written in. Default English; propose the
+  language the team writes in (the repo's README and issues) if it isn't English, or `reporter` to
+  answer each reporter in their own language.
 
 Then:
 
 ```sh
 rawrrr-cli project create --name "<name>" --site <url> [--site <url>…] --issue-repo <owner/name> \
-  [--fallback-repo <owner/name>] [--code-repo <owner/name>]
+  [--fallback-repo <owner/name>] [--code-repo <owner/name>] [--language <code|reporter>]
 ```
 
 A site is a URL with an optional path prefix: `https://me.github.io/my-book/`. Creating again with

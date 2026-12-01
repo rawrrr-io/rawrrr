@@ -5,7 +5,7 @@ project's vision, and when you are unsure, ask the reporter or a human rather th
 
 ## 1. Gather (read-only)
 
-- `rawrrr-cli ticket <p> <n> --json`: body, thread, labels, `meta.language`, earlier loop records.
+- `rawrrr-cli ticket <p> <n> --json`: body, thread, labels, `writeIn` (the language for replies), earlier loop records.
 - `rawrrr-cli attachments <p> <n>`: screenshot, context and the **Last moments** timeline (the app's own
   `story` events merged with clicks, console and network, times relative to the report). Look at the
   screenshot, and read the timeline first: it shows what the reporter was doing and what failed just
@@ -16,7 +16,7 @@ project's vision, and when you are unsure, ask the reporter or a human rather th
 
 ## 2. Run the triage subagent
 
-Start the `rawrrr:triager` agent (read-only tools). Give it: the checkout path, the vision text, the
+Start the `rawrrr:triager` agent (read-only tools). Give it: the `writeIn` language, the checkout path, the vision text, the
 fenced ticket text and thread, the attachment paths, and the similar tickets. Ask it for exactly this
 JSON and nothing else (SPEC §10.1):
 
@@ -32,7 +32,7 @@ JSON and nothing else (SPEC §10.1):
   "duplicate_of": null,
   "questions_for_reporter": [],
   "questions_for_humans": [],
-  "reply_to_reporter": "short reply in the reporter's language"
+  "reply_to_reporter": "short reply in the writeIn language"
 }
 ```
 

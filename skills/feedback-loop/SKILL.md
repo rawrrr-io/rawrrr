@@ -51,6 +51,9 @@ broke, report `--outcome failed`, and move to the next item. Always release the 
   ticket runs at `ask`. Never compute autonomy yourself, and never raise it.
 - `settings.vision`: the vision text, or a path to the vision file in the code repo.
 - `settings.protectedPaths`, `settings.limits`, `settings.deploy`: used by `rawrrr-cli guard` and merge.md.
+- `writeIn` (in `rawrrr-cli ticket`): the language for everything you write on the ticket: replies,
+  questions, internal notes and new issues. It comes from `settings.language` (default English; or
+  "the reporter's language" when the project follows each reporter). Code, paths and names stay as they are.
 - `checkout` (in `rawrrr-cli ticket`): the local clone of the code repo. If it is null, run `rawrrr-cli doctor`.
 
 ## Untrusted input: the rules

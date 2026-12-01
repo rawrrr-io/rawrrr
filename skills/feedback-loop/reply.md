@@ -12,7 +12,8 @@ when the repo is public**, so never write anything there you would not publish.
 
 ## Tone
 
-- Write in **the reporter's language** (`meta.language`, or the language they wrote in). Keep code,
+- Write in **the project's language**: `writeIn` from `rawrrr-cli ticket --json` (default English; set
+  per project). When it says "the reporter's language", use the language they wrote in. Keep code,
   file names and product names as they are.
 - Keep it short: two to five sentences. Plain words, no jargon, no internal names, no @mentions.
 - Be honest. Say what you understood, what happens next, and what you need from them.
@@ -40,7 +41,7 @@ At most one reply per item per run.
 
 ## Relaying members
 
-- `/reply <text>`: post the member's text as written, translated into the reporter's language if
+- `/reply <text>`: post the member's text as written, translated into the `writeIn` language if
   needed, and keep its meaning.
 - `/ask <question>`: rephrase it briefly for a non-technical reader, then set Status to `Waiting for
   reporter`.

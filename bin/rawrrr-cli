@@ -55,6 +55,8 @@ var BOARD_FIELDS = [
 var MARKER = {
   internal: "<!-- rawrrr:internal -->",
   reply: "<!-- rawrrr:reply -->",
+  /** On a bot comment that carries a member's own words (`/reply`, `/ask`, `/reject`): shown as Maintainer, not rawrrr bot. */
+  relayed: "<!-- rawrrr:relayed -->",
   customer: (handle) => `<!-- rawrrr:customer ${handle} -->`,
   customerRe: /<!-- rawrrr:customer (customer\d{5}|member:[\w-]+) -->/,
   loop: (data) => `<!-- rawrrr:loop ${JSON.stringify(data)} -->`,
@@ -62,6 +64,22 @@ var MARKER = {
   meta: (data) => `<!-- rawrrr-meta ${JSON.stringify(data)} -->`,
   metaRe: /<!-- rawrrr-meta (\{.*?\}) -->/s
 };
+var LANGUAGE_DEFAULT = "en";
+var LANGUAGE_REPORTER = "reporter";
+var LANGUAGE_RE = /^(reporter|[a-z]{2,3}(-[A-Za-z0-9]{2,8})*)$/;
+function languageName(code2) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code2) ?? code2;
+  } catch {
+    return code2;
+  }
+}
+function writeLanguage(setting, reporterLang) {
+  const s = setting && LANGUAGE_RE.test(setting) ? setting : LANGUAGE_DEFAULT;
+  if (s !== LANGUAGE_REPORTER) return { code: s, name: languageName(s) };
+  const r = (reporterLang ?? "").split(/[,;]/)[0].trim();
+  return r && /^[a-zA-Z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(r) ? { code: r, name: languageName(r) } : { code: null, name: "the reporter's language" };
+}
 var AUTONOMY = ["ask", "review", "unattended"];
 function slug(s) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -1595,7 +1613,7 @@ function projectText(p, server) {
     `${p.id} ${p.name}${p.suspended ? " (SUSPENDED)" : ""}`,
     `  sites: ${p.sites.map(siteText).join(", ") || "none"}`,
     `  issues: ${p.issueRepo} (${p.visibility})${p.fallbackRepo ? `; private fallback ${p.fallbackRepo}` : ""}; code ${p.codeRepo ?? p.issueRepo}`,
-    `  AI: ${keyText(p.key)}; loop ${p.settings.loop.mode}`,
+    `  AI: ${keyText(p.key)}; loop ${p.settings.loop.mode}; writes in ${writeLanguage(p.settings.language, null).name}`,
     ...p.problems.map((x) => `  problem: ${x}`),
     ...server ? [`  dashboard: ${server}/app/p/${p.id}  \xB7  AI key: ${server}/app/p/${p.id}?tab=key`] : []
   ].join("\n");
@@ -1835,7 +1853,7 @@ async function collectCandidates(gh, config, onlyProject) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.2" : "dev";
+var VERSION = true ? "0.1.3" : "dev";
 var HELP = `rawrrr-cli ${VERSION} \u2014 rawrrr feedback-loop helpers
 
   rawrrr-cli login [--server URL] [--integrate [--name N]]   device-code login; stores the agent token (0600)
@@ -1856,9 +1874,9 @@ var HELP = `rawrrr-cli ${VERSION} \u2014 rawrrr feedback-loop helpers
 Integration (token from \`rawrrr-cli login --integrate\`, SPEC \xA711.8):
   rawrrr-cli repos [--repo owner/name]          repos the bot covers; exit 1 + install link when --repo is missing
   rawrrr-cli project list
-  rawrrr-cli project create --name N --site URL [--site URL\u2026] --issue-repo o/r [--fallback-repo o/r] [--code-repo o/r]
+  rawrrr-cli project create --name N --site URL [--site URL\u2026] --issue-repo o/r [--fallback-repo o/r] [--code-repo o/r] [--language en|de|\u2026|reporter]
                                                 idempotent; --site is https://host[/path-prefix/] or origin+/prefix
-  rawrrr-cli project update <id> [--name N] [--site URL\u2026] [--issue-repo o/r] [--fallback-repo o/r|none] [--code-repo o/r|none] [--settings JSON|@FILE]
+  rawrrr-cli project update <id> [--name N] [--site URL\u2026] [--issue-repo o/r] [--fallback-repo o/r|none] [--code-repo o/r|none] [--language L] [--settings JSON|@FILE]
   rawrrr-cli project check <id> [--wait [--timeout 600] [--interval 10]] [--repair]   install checklist; --wait polls until the widget pinged
   rawrrr-cli project snippet <id>               the exact snippet (stub + script tag)
   rawrrr-cli key set <id> < key                 Anthropic key from stdin only (refuses a terminal); prints last4
@@ -2050,7 +2068,10 @@ async function cmdTicket(c) {
   const p = findProject(cfg, need(c.args, 1, "<project>"));
   const n = issueNum(need(c.args, 2, "<issue>"));
   const t = await loadTicket(c.gh, c.api(), cfg, p, n);
+  const meta = t.issue.meta;
+  const writeIn = writeLanguage(p.settings.language, typeof meta?.lang === "string" ? meta.lang : null);
   const data = {
+    writeIn,
     project: { id: p.id, name: p.name, issueRepo: p.issueRepo, codeRepo: p.codeRepo, checkout: loadCheckouts(c.io.env)[(p.codeRepo ?? p.issueRepo).toLowerCase()] ?? null, visibility: p.visibility, mode: p.settings.loop.mode, autonomy: p.settings.loop.autonomy, calibrationRemaining: p.settings.loop.calibrationRemaining, vision: p.settings.vision },
     issue: t.issue,
     triage: t.triage,
@@ -2070,6 +2091,7 @@ async function cmdTicket(c) {
     L.push(`${p.id} ${t.issue.repo}#${n} [${t.issue.state}] ${t.issue.title}`, t.issue.url);
     L.push(`labels: ${t.issue.labels.join(", ") || "none"}; assignees: ${t.issue.assignees.join(", ") || "none"}; loop ${p.settings.loop.mode}; effective autonomy ${t.effectiveAutonomy ?? "n/a"}${t.thread.held ? "; HELD" : ""}`);
     if (t.issue.meta) L.push(`meta: ${JSON.stringify(t.issue.meta)}`);
+    L.push(`write in: ${writeIn.name}${writeIn.code ? ` (${writeIn.code})` : ""}`);
     L.push(t.triage ? `triage: ${t.triage.category}, risk ${t.triage.risk}, confidence ${t.triage.confidence}, vision ${t.triage.vision_fit}` : "triage: none recorded");
     if (t.decision) L.push(`routing: decider ${t.decision.decider ? `@${t.decision.decider.login} (${t.decision.decider.role})` : "none"}; approve_merge ${t.decision.approveMerge.map((a) => a.role).join(",") || "none"}; review ${t.decision.review.map((r) => r.ai ? `ai:${r.role}` : r.role).join(",") || "none"}`);
     L.push("", fenceUntrusted("issue body", t.issue.body));
@@ -2313,6 +2335,13 @@ function settingsFlag(c) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new UsageError("--settings must be a JSON object (part of ProjectSettings)");
   return parsed;
 }
+function settingsFlags(c) {
+  const s = settingsFlag(c);
+  const lang = flagStr(c.args, "language");
+  if (lang === void 0) return s;
+  if (!LANGUAGE_RE.test(lang)) throw new UsageError('--language is a language code such as "en", "de" or "pt-BR", or "reporter"');
+  return { ...s, language: lang };
+}
 async function cmdProject(c) {
   const action = c.args.positionals[1];
   const server = () => new URL(c.api().http.opts.baseUrl).origin;
@@ -2334,7 +2363,7 @@ async function cmdProject(c) {
     const codeRepo = optRepo(c, "code-repo");
     if (fallbackRepo !== void 0) body.fallbackRepo = fallbackRepo;
     if (codeRepo !== void 0) body.codeRepo = codeRepo;
-    const settings = settingsFlag(c);
+    const settings = settingsFlags(c);
     if (settings) body.settings = settings;
     showProject(await c.api().createProject(body));
     return 0;
@@ -2352,7 +2381,7 @@ async function cmdProject(c) {
     const codeRepo = optRepo(c, "code-repo");
     if (fallbackRepo !== void 0) u.fallbackRepo = fallbackRepo;
     if (codeRepo !== void 0) u.codeRepo = codeRepo;
-    const settings = settingsFlag(c);
+    const settings = settingsFlags(c);
     if (settings) u.settings = settings;
     if (!Object.keys(u).length) throw new UsageError("nothing to update");
     showProject(await c.api().updateProject(id, u));
