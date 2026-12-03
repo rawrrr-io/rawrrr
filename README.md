@@ -1,6 +1,6 @@
 # rawrrr for Claude Code
 
-The Claude Code plugin for [rawrrr.io](https://rawrrr.zengarden.space): a pixel tiger feedback button
+The Claude Code plugin for [rawrrr.io](https://rawrrr.io): a pixel tiger feedback button
 for websites, apps and online books that files clear, reproducible reports as GitHub issues.
 
 - **`/rawrrr:integrate`** adds rawrrr to the project you have open: it signs you in, creates the
@@ -9,10 +9,13 @@ for websites, apps and online books that files clear, reproducible reports as Gi
   UI with short descriptive events (so each report says what the user was doing), and checks the
   installation. It confirms the plan before creating the project and asks before filing a test report;
   committing and deploying follow your project's own rules and routine.
+- **`/rawrrr:disintegrate`** takes rawrrr out again: the snippet, the events, the helper and the
+  CSP entries, leaving your app as it was. Your GitHub issues stay; deleting the rawrrr project is
+  your call, in the dashboard.
 - **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.
-- **`rawrrr-cli`** is the small CLI both skills use. The plugin puts it on Claude's PATH.
+- **`rawrrr-cli`** is the small CLI the skills use. The plugin puts it on Claude's PATH.
 
 ## Install
 
@@ -29,7 +32,7 @@ Reload plugins (or restart Claude Code), then in your project's session:
 /rawrrr:integrate
 ```
 
-Or just say "integrate rawrrr using https://rawrrr.zengarden.space/integrate.md".
+Or just say "integrate rawrrr using https://rawrrr.io/integrate.md".
 
 ## Your Anthropic key
 
@@ -40,7 +43,7 @@ ever shown.
 
 ## The loop
 
-See [the docs](https://rawrrr.zengarden.space/docs/claude-code): `rawrrr-cli login`, `rawrrr-cli doctor`, then
+See [the docs](https://rawrrr.io/docs/claude-code): `rawrrr-cli login`, `rawrrr-cli doctor`, then
 `/rawrrr:feedback-loop` interactively, `/loop /rawrrr:feedback-loop tick`, or
 `claude -p "/rawrrr:feedback-loop tick"` from cron or launchd.
 
@@ -49,6 +52,7 @@ See [the docs](https://rawrrr.zengarden.space/docs/claude-code): `rawrrr-cli log
 ```
 .claude-plugin/        plugin.json and marketplace.json
 skills/integrate/      SKILL.md, instrument.md, frameworks.md
+skills/disintegrate/   SKILL.md
 skills/feedback-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
 agents/                triager, implementer, reviewer
 bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
@@ -56,4 +60,4 @@ bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.1.3. MIT licence.
+Version 0.1.4. MIT licence.

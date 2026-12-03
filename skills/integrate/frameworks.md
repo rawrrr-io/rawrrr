@@ -1,7 +1,7 @@
 # Where the snippet goes
 
 `rawrrr-cli project snippet <id>` prints two lines: the **stub** (`<script>window.Rawrrr=…</script>`) and the
-**script tag** (`<script src="https://rawrrr.zengarden.space/rawrrr.js" data-project="prj_…" defer></script>`).
+**script tag** (`<script src="https://rawrrr.io/rawrrr.js" data-project="prj_…" defer></script>`).
 
 - Put both in the `<head>` of the one shell or base layout that **every** page uses, the stub first
   and before the app's own scripts, so early `Rawrrr.log()` calls are queued.
@@ -57,9 +57,9 @@ web server config. No CSP: nothing to do. With one, add, using the origin of the
 
 | Directive | Add | Why |
 |---|---|---|
-| `script-src` | `https://rawrrr.zengarden.space` and the stub's hash `'sha256-…'` (or the page's nonce on both tags) | the widget bundle and the inline stub |
-| `connect-src` | `https://rawrrr.zengarden.space` | the widget API |
-| `img-src` | `https://rawrrr.zengarden.space blob: data:` | screenshots and ticket images |
+| `script-src` | `https://rawrrr.io` and the stub's hash `'sha256-…'` (or the page's nonce on both tags) | the widget bundle and the inline stub |
+| `connect-src` | `https://rawrrr.io` | the widget API |
+| `img-src` | `https://rawrrr.io blob: data:` | screenshots and ticket images |
 | `style-src` | `'unsafe-inline'` if it is missing | the widget styles its Shadow DOM inline; without it the widget renders unstyled. **Ask** before loosening this |
 
 The stub's hash (the exact text between the tags, no newline):

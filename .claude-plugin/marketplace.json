@@ -3,14 +3,14 @@
   "description": "rawrrr.io: tiger feedback. The Claude Code plugin.",
   "owner": {
     "name": "rawrrr.io",
-    "url": "https://rawrrr.zengarden.space"
+    "url": "https://rawrrr.io"
   },
   "plugins": [
     {
       "name": "rawrrr",
       "source": "./",
-      "description": "rawrrr.io tiger feedback for Claude Code: the integrate skill adds the feedback widget to any project end to end; the feedback-loop skill triages widget tickets, talks to reporters, implements safe fixes and reviews PRs; the rawrrr-cli tool holds the deterministic parts (projects, queue, routing, merge guards).",
-      "version": "0.1.3"
+      "description": "rawrrr.io tiger feedback for Claude Code: the integrate skill adds the feedback widget to any project end to end and disintegrate takes it out again; the feedback-loop skill triages widget tickets, talks to reporters, implements safe fixes and reviews PRs; the rawrrr-cli tool holds the deterministic parts (projects, queue, routing, merge guards).",
+      "version": "0.1.4"
     }
   ]
 }

@@ -639,7 +639,7 @@ import { dirname, join as join2 } from "node:path";
 // src/paths.ts
 import { homedir } from "node:os";
 import { join } from "node:path";
-var DEFAULT_SERVER = "https://rawrrr.zengarden.space";
+var DEFAULT_SERVER = "https://rawrrr.io";
 function configDir(env = process.env) {
   if (env.RAWRRR_CONFIG_DIR) return env.RAWRRR_CONFIG_DIR;
   if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, "rawrrr");
@@ -1853,7 +1853,7 @@ async function collectCandidates(gh, config, onlyProject) {
 }
 
 // src/cli.ts
-var VERSION = true ? "0.1.3" : "dev";
+var VERSION = true ? "0.1.4" : "dev";
 var HELP = `rawrrr-cli ${VERSION} \u2014 rawrrr feedback-loop helpers
 
   rawrrr-cli login [--server URL] [--integrate [--name N]]   device-code login; stores the agent token (0600)
@@ -1886,7 +1886,7 @@ Integration (token from \`rawrrr-cli login --integrate\`, SPEC \xA711.8):
   rawrrr-cli board unlink <id>                  back to labels (the board itself is left as it is)
                                                 list and create use your gh login (scope project: gh auth refresh -s project)
 
-Every command takes --json. Server: --server, $RAWRRR_SERVER, stored credentials, or https://rawrrr.zengarden.space.
+Every command takes --json. Server: --server, $RAWRRR_SERVER, stored credentials, or https://rawrrr.io.
 <project> is a project id (prj_\u2026), its name, or its issue repo.`;
 var processStdin = {
   get isTTY() {

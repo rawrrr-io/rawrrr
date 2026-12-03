@@ -1,6 +1,6 @@
 ---
 name: integrate
-description: Integrate rawrrr.io (the tiger feedback button) into this project end to end - sign in, create the rawrrr project, choose a GitHub Projects board (existing, new or none), add the widget snippet, instrument the UI with Rawrrr.log() events, and verify. Use when the user says "integrate rawrrr", "add rawrrr", "add rawrrr feedback", "add the tiger feedback button", "set up the rawrrr widget", "add a feedback widget with rawrrr", runs /rawrrr:integrate, or points at rawrrr.zengarden.space/integrate.md. Safe to run again on an integrated project.
+description: Integrate rawrrr.io (the tiger feedback button) into this project end to end - sign in, create the rawrrr project, choose a GitHub Projects board (existing, new or none), add the widget snippet, instrument the UI with Rawrrr.log() events, and verify. Use when the user says "integrate rawrrr", "add rawrrr", "add rawrrr feedback", "add the tiger feedback button", "set up the rawrrr widget", "add a feedback widget with rawrrr", runs /rawrrr:integrate, or points at rawrrr.io/integrate.md. Safe to run again on an integrated project.
 argument-hint: "[site URL]"
 ---
 
