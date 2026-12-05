@@ -5,7 +5,8 @@ implementer's reasoning, chat or summary. It sees only the ticket, the plan and 
 
 ## 1. Adversarial review
 
-Start the `rawrrr:reviewer` agent. Give it only:
+Start the `rawrrr:reviewer` agent **in the foreground** and wait for its verdict in the same turn (never as a
+background task: a headless run ends with your turn and would kill it). Give it only:
 
 - the PR URL, the worktree path and the base branch (it reads the diff itself with `git diff`
   or `gh pr diff`);

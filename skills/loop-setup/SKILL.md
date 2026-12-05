@@ -1,6 +1,6 @@
 ---
 name: loop-setup
-description: Set up how the rawrrr feedback loop wakes up (SPEC §11.11) - rings from rawrrr instead of polling - in an open terminal, as a background daemon on this machine (launchd/systemd), as a Claude Code cloud routine, as a GitHub Action in the code repo, or as a signed webhook to the team's own service - or embeds rawrrr into an agent loop the team already runs (a cron `claude -p`, a routine, a claude-code-action workflow, an Agent SDK program, another agent; SPEC §11.12). A wizard - every choice is a question with a recommendation - that also sets the loop mode, the autonomy and the safety-net tick, then sends a test ring and confirms the loop woke up. Use when the user runs /rawrrr:loop-setup, asks to "set up the rawrrr loop", "make the loop run by itself", "wake the loop on new tickets", "run the feedback loop in the background / in GitHub Actions / as a routine", or wants to change how the loop is woken; also "embed rawrrr into my loop", "adopt my loop", "use my existing agent", "plug rawrrr into my cron / workflow / routine / agent", "rawrrr webhook".
+description: Set up how the rawrrr feedback loop wakes up (SPEC §11.11) - rings from rawrrr instead of polling - as a Claude Code cloud routine, as a GitHub Action in the code repo, in an open terminal, as a signed webhook to the team's own service, or (not recommended) as a background daemon on this machine - or embeds rawrrr into an agent loop the team already runs (a cron `claude -p`, a routine, a claude-code-action workflow, an Agent SDK program, another agent; SPEC §11.12). A wizard - every choice is a question with a recommendation - that also sets the loop mode, the autonomy and the safety-net tick, then sends a test ring and confirms the loop woke up. Use when the user runs /rawrrr:loop-setup, asks to "set up the rawrrr loop", "make the loop run by itself", "wake the loop on new tickets", "run the feedback loop in the background / in GitHub Actions / as a routine", or wants to change how the loop is woken; also "embed rawrrr into my loop", "adopt my loop", "use my existing agent", "plug rawrrr into my cron / workflow / routine / agent", "rawrrr webhook".
 argument-hint: "[adopt|terminal|daemon|routine|action|webhook]"
 ---
 
@@ -58,6 +58,21 @@ If it lists a candidate with `"loop": true` that is the team's own loop (not raw
 rawrrr's workflow), or the user asked to embed or adopt, the first screen offers to embed (below).
 `$ARGUMENTS` = `adopt` goes straight to **Adopt an existing loop**.
 
+**A re-run upgrades.** Running this skill again must change nothing that is current and bring
+everything else up to this plugin's version, keeping the user's choices. Assess what is installed
+before asking anything:
+
+| Installed | Check | When outdated |
+|---|---|---|
+| `action` workflow | `rawrrr-cli loop check-action --repo <o/r> --json` → `upgrade.status`, `upgrade.reasons`, `upgrade.options`, `upgrade.command` | Run `upgrade.command` (same safety net, budget, permissions, server; fresh pins and template), show the diff against the committed file, and **Ask** `Open the upgrade PR (Recommended)` / `Show me only`. When the reasons mention hand edits, keep their edits that still apply and say which. |
+| `daemon` | `rawrrr-cli daemon status --json` → `outdated` | `rawrrr-cli daemon upgrade` (new CLI, same settings, restarted). No question: it changes nothing the user chose. |
+| `routine` | The routine prompt shown in 2c | Show the current prompt; ask to replace theirs only if it differs. |
+| `terminal` | Nothing installed | — |
+| Adopted loop | `loop discover` finds rawrrr's lines in their loop | Re-wire only what differs from section A4; never duplicate a step. |
+
+Say in one line what is current and what you upgrade ("Workflow: pins rawrrr 0.2.1, current is
+0.2.2 → upgrade PR; daemon: current"). With everything current and no change asked for, stop.
+
 ## 1. First screen: one call, up to 4 questions
 
 Ask in **one** `AskUserQuestion` call:
@@ -67,16 +82,17 @@ Ask in **one** `AskUserQuestion` call:
      (Recommended)`, naming the loop in its description ("Your cron job runs `claude -p
      "/triage"` every 15 min; rawrrr rings it instead of the timer"), then the best three below.
      Choosing it goes to **Adopt an existing loop**; the other questions of this screen still apply.
-   - Recommend **daemon** when this machine stays on (a desktop, a server, a laptop that is
-     usually open and online) and `claude` runs here; else **routine**. Recommend **action** first
-     only when the user already uses GitHub Actions with Claude in the code repo (the `check-action`
-     result or an existing `.github/workflows/*claude*`).
-   - Options (recommended first): `daemon` ("On this machine, in the background: launchd/systemd
-     runs one tick per ring, never two at once"), `routine` ("A Claude Code cloud routine at
-     claude.ai/code/routines; rawrrr fires it"), `action` ("A GitHub Action in the code repo,
-     started by repository_dispatch"), `terminal` ("Only while this Claude Code session stays
-     open")… keep 4; `webhook` ("rawrrr POSTs a signed ring to your own service", section 2e)
-     and `none` are reachable through "Other".
+   - Recommend **routine**: it runs in Anthropic's cloud, away from the developer's machine.
+     Recommend **action** first instead only when the user already uses GitHub Actions with Claude
+     in the code repo (the `check-action` result or an existing `.github/workflows/*claude*`).
+     **Never recommend `daemon`**, and never put it anywhere but last.
+   - Options, in this order: `routine` ("A Claude Code cloud routine at claude.ai/code/routines;
+     rawrrr fires it. Nothing runs on your machine"), `action` ("A GitHub Action in the code repo,
+     started by repository_dispatch; runs on GitHub's runners"), `terminal` ("Only while this
+     Claude Code session stays open; you see every step"), `daemon` ("Not recommended: a
+     background service on this machine runs Claude unattended, with your machine's access, each
+     time a stranger files a report"). `webhook` ("rawrrr POSTs a signed ring to your own
+     service", section 2e) and `none` are reachable through "Other".
 2. **Loop mode** (header "Loop mode"), for the projects in scope (name them):
    `triage` (Recommended to start: triage, replies, questions, routing; no code), `full`
    (also implementation, review and PRs), `off`.
@@ -124,17 +140,33 @@ If a project is `full` and they keep triage only, say that code work for it runs
 interactive session (`/rawrrr:feedback-loop`). `routine` runs set their own permissions at
 claude.ai; `terminal` uses this session's.
 
-## 2a. `daemon` (this machine)
+## 2a. `daemon` (this machine; not recommended)
 
+0. **Warn first, then confirm.** Say, in plain words:
+
+   > The daemon runs Claude on this machine with nobody watching, started by reports that
+   > strangers write. It runs as you: your files, your `gh` login, your SSH keys and cloud
+   > credentials, your other repos. If a report ever manages to steer it (prompt injection), the
+   > attacker acts on your machine, and nobody is there to stop it. rawrrr's firewall and the
+   > screened gate reduce that risk; they don't remove it. A cloud routine or a GitHub Action runs
+   > the same loop away from your machine.
+
+   Then ask **Use the daemon anyway?** (header "Daemon"): `Use a cloud routine instead
+   (Recommended)` (go to 2c), `Use a GitHub Action instead` (go to 2d), `Use the daemon on this
+   machine`. Go on only after the third. If they go on, suggest a machine or user account that
+   holds nothing but the loop (a separate macOS user, a VM, a small server).
 1. `rawrrr-cli doctor`. Fix failures first (gh login, checkouts for `full` projects). The daemon
    uses the stored login (`~/.config/rawrrr/credentials.json`), never `$RAWRRR_TOKEN`.
 2. Ask in **one** call: **per-run budget** (header "Budget"): `$3 (Recommended)`, `$1`, `$5`, saying
    that a run is one tick of at most 5 items and stops at the budget; and the **permissions
-   question** (see "Permissions for unattended runs" below).
+   question** (see "Permissions for unattended runs" below), but for the daemon offer only
+   `Triage only (Recommended)` and `Stop here`. Auto mode on a developer's machine is reachable
+   only through "Other", and then both warnings apply.
 3. Ask: **Install the background service now?** Show what it runs: `rawrrr-cli watch --exec
    'claude -p "/rawrrr:feedback-loop tick" <permission flags> --max-budget-usd <n>' --every <net>`,
    and the file (`~/Library/LaunchAgents/io.rawrrr.loop.plist` on macOS,
-   `~/.config/systemd/user/rawrrr-loop.service` on Linux). Options: `Install (Recommended)`, `Not now`.
+   `~/.config/systemd/user/rawrrr-loop.service` on Linux). Options: `Not now`, `Install`. Neither
+   is recommended; it is their machine and their call.
 4. After a yes: `rawrrr-cli daemon install --budget <n> --every <net> --permissions <allowlist|auto>`. It is idempotent. Pass on
    its warnings (e.g. `claude` not on PATH; on Linux `loginctl enable-linger`).
 5. `rawrrr-cli daemon status` must say running. Then `rawrrr-cli loop set --mode daemon`.
@@ -203,6 +235,8 @@ arrive while this session is open; for unattended use pick `daemon` or `routine`
    needs); options as in 2c step 4 (secret manager into `rawrrr-cli loop secret` (Recommended),
    the dashboard, later). Then `rawrrr-cli loop set --target <owner/name>`.
 6. Ask the **permissions question** (below), together with a per-run budget question as in 2a.
+   The workflow pins every action and the rawrrr plugin to a commit (say so in the preview: nothing
+   upstream changes the job without a reviewed edit; re-run `loop workflow` to update the pins).
    Workflow file missing (or different from `rawrrr-cli loop workflow --safety-net <net> --budget <n> --permissions <p>`):
    ask **Open a PR adding .github/workflows/rawrrr-loop.yml?** with the file as the `preview` of the
    first option (`Open the PR (Recommended)`, `Show me only`). After a yes: branch, add the file

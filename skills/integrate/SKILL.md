@@ -31,14 +31,14 @@ integration must change nothing.
   `project find` and earlier choices already settle, skip what needs a decision, and stop with a
   list of what the user must decide.
 - **Check before you act, every step.** Never create a second project, a second snippet, a second
-  `setUser` call or a second log call for the same moment. Update in place instead.
+  `setUser` or `setLanguage` call, or a second log call for the same moment. Update in place instead.
 - **Commit, push and deploy the way this project already does.** Follow its `CLAUDE.md`,
   contributing rules and the routine the user normally uses; this skill adds no rule of its own about
   committing or deploying, and doesn't override the project's.
 - **Ask** before a test report: it files a real GitHub issue.
 - Follow the repo's `CLAUDE.md`, code style and linters. Add no dependency. Change only the shell or
-  layout, an optional helper ([instrument.md](instrument.md)), log calls, `setUser` calls in the
-  sign-in code, `data-rawrrr` attributes and the CSP.
+  layout, an optional helper ([instrument.md](instrument.md)), log calls, `setUser` and `setLanguage` calls in the
+  sign-in and language-switch code, `data-rawrrr` attributes and the CSP.
 - Edit files with your own file tools (Read, Edit, Write), not with `sed`, `echo >>` or other shell
   tricks: they differ between macOS, Linux and Windows.
 - `rawrrr-cli` is on PATH while the plugin is enabled; otherwise use `node "${CLAUDE_PLUGIN_ROOT}/bin/rawrrr-cli"`.
@@ -72,7 +72,7 @@ production URLs you know with `--site`. The JSON has:
 - `summary`: one plain sentence; `gaps`: what is missing or worth offering;
 - `project`: the project this code is wired to (id, name, sites, `widget.visible`,
   `widget.audience`, `lastPingAt`, `board`, `key`), and `snippet`, `calls` (counts of `log`,
-  `setContext`, `setUser`, `setUserNull`, `dataRawrrr`);
+  `setContext`, `setUser`, `setUserNull`, `setLanguage`, `dataRawrrr`);
 - `signIn`: the exact login command when you need one (it names the snippet's server, so a staging
   integration stays on staging).
 
@@ -96,6 +96,7 @@ Each gap maps to a step:
 | `project` | The snippet names a project rawrrr doesn't know (deleted, or another account). **Ask**: **Create a new project and update the snippet's id** (Recommended; steps 4 and 7, in place) or **Stop, I'll check the old project first**. |
 | `snippet` | A project exists but the code has no snippet: reuse that project; steps 7 to 9. |
 | `stub` | The script tag is there but the stub line is missing: add it (step 7). |
+| `stub-outdated` | The stub predates a method (`setLanguage`…): replace that line with the stub from `rawrrr-cli project snippet <id>` in place (the script tag stays), and recompute the CSP hash if the app pins one (frameworks.md). Calls to the missing method before the widget loads are lost until then. |
 | `widget-hidden` | The `hidden` row above. |
 | `set-user`, `set-user-signout` | Step 7b. |
 | `instrumentation` | Step 8. |
@@ -127,6 +128,14 @@ Note down:
 - **whether the app has its own sign-in**, and where the signed-in user becomes known and where they
   sign out (auth provider, session hook, store, `onAuthStateChanged`, `useSession`, `/api/me`,
   server templates with `current_user`). You need this for the audience (step 4) and `setUser` (7b).
+- **its languages** (for the app language and the AI translator, step 4 and 7c): an i18n library or
+  language switcher (`i18next`/`react-i18next`, `react-intl`/FormatJS, `next-intl`, Next.js `i18n`
+  routing, `vue-i18n`, `svelte-i18n`, `@angular/localize`, `ngx-translate`, Rails `I18n`, Django
+  `gettext`, Hugo/Jekyll multilingual sites…), its locale files (which languages exist), and the
+  handler that runs when the language changes. Check whether that handler (or the framework) keeps
+  `<html lang>` up to date: `document.documentElement.lang = …`, `<html lang={locale}>` in the root
+  layout, `i18n.on("languageChanged", …)`. Without a switcher, note the one language the UI is
+  written in (its copy, not a boilerplate `<html lang="en">`).
 
 ## 2. Sign in
 
@@ -160,7 +169,7 @@ Without a project, look up candidate boards read-only first, so the board questi
 `gh project list --owner <owner> --format json --limit 20` (skip without `gh` or the `project`
 scope; then the board question offers only "create" and "no board").
 
-**Ask** in **one** `AskUserQuestion` call, up to these three questions:
+**Ask** in **one** `AskUserQuestion` call, up to these four questions:
 
 1. **The plan** (header "Plan"). The question names what you found ("Create a rawrrr project for
    acme/app on https://app.acme.com?"). The first option, **Create it as planned (Recommended)**,
@@ -175,9 +184,11 @@ scope; then the board question offers only "create" and "no board").
    - **Fallback repo** (public issue repo only, optional): a private repo behind "Send privately
      instead".
    - **Code repo:** only if the code lives in another repo than the issues.
-   - **Language:** what tickets and the bot's replies are written in. Default English; propose the
-     language the team writes in if it isn't English, or `reporter` to answer each reporter in
-     their own language.
+   - **Ticket language:** what the team reads and writes on GitHub (issue summaries, the loop's
+     notes and replies). Default English; propose the language the team writes in if it isn't
+     English.
+   - **App language:** `auto` (follow the page) when the app has a language switcher (step 1); a
+     fixed code when it has none (question 4 below).
 
    Other options: **Change something** (the user says what in "Other" or a follow-up), and, when
    the repo is public, **Use a private fallback repo too**.
@@ -201,13 +212,35 @@ scope; then the board question offers only "create" and "no board").
    Recommend: the board the repo already uses; otherwise a new board when the team wants to approve
    work by dragging cards or plans to run the AI loop, else no board. Never choose for the user.
    Skip this question when a board is already linked (`board list` says `keep`).
+4. **Languages** (header "Language"), only when step 1 found something to decide:
+   - **No language switcher:** "What language is your app in?": the language its UI copy is
+     written in first, marked (Recommended), then the ticket language if different, then one more
+     likely one. The answer becomes a fixed app language (`--app-language <code>`); the page's
+     `<html lang>` is then ignored.
+   - **The app's language(s) differ from the ticket language** (a switcher with other languages, or
+     a fixed app language that isn't the ticket language): offer the **AI translator** instead, or
+     as a second question in the same call (header "Translator"): **Turn on the AI translator
+     (Recommended)**: reporters' words arrive on GitHub translated into the ticket language with
+     their original kept below, and your team's replies show in the reporter's language in the
+     widget, marked as AI translations; it runs on the project's own Anthropic key (step 6) and
+     counts against its daily AI budget. **Keep one language**: no translation; reporters may see
+     replies in the ticket language. With no key yet, say that the translator starts working once
+     one is set.
+
+   Keep it to at most 4 questions in the call; drop this one when everything is already decided
+   (`project.settings` matches).
 
 Then, only if there is no project yet:
 
 ```sh
 rawrrr-cli project create --name "<name>" --site <url> [--site <url>…] --issue-repo <owner/name> \
-  [--fallback-repo <owner/name>] [--code-repo <owner/name>] [--language <code|reporter>]
+  [--fallback-repo <owner/name>] [--code-repo <owner/name>] \
+  [--ticket-language <code>] [--app-language auto|<code>] [--translator on|off]
 ```
+
+For an existing project, change only what the user chose: `rawrrr-cli project update <id>
+--ticket-language <code> --app-language auto|<code> --translator on|off`. (`--language` is the old
+name of `--ticket-language`.)
 
 Creating again with the same repo and first site returns the same project, so a retry is safe. Note
 the `id` (`prj_…`) and the dashboard links. `limit_reached` means the plan's project limit: tell the
@@ -289,15 +322,42 @@ window.Rawrrr?.setUser?.({ id: String(user.id) });
 // after sign-out
 window.Rawrrr?.setUser?.(null);
 // or one call in an auth listener
-window.Rawrrr?.setUser?.(user ? { id: String(user.id) } : null);
+window.Rawrrr?.setUser?.(user ? { id: String(user.id), name: user.displayName, email: user.email } : null);
 ```
 
-- Use the app's own stable, opaque user id (database id, auth provider's `uid`/`sub`). Never an
-  email, name or phone number. Only a hash of it ever leaves the page.
+- Use the app's own stable, opaque user id (database id, auth provider's `uid`/`sub`) as `id`. Never an
+  email, name or phone number there. Only a hash of it ever leaves the page.
+- Pass `name`, `email` and `login` whenever the app shows them anywhere (account menu, greeting,
+  avatar title). They are never sent: the widget only removes them from what it records, so an
+  account button reading "Ann ▾" doesn't put Ann's name in the ticket.
+- Mark account menus, profile pages and other areas that show personal data with `data-private`
+  (shown in the diff): the recorder then describes clicks there by tag only, and the screenshot
+  blacks them out.
 - One call per moment: don't add it to every page or component; don't duplicate an existing call.
 - Server-rendered apps without client auth code: put it in the base layout, inside the
   signed-in / signed-out branches the template already has (`{% if user %}…{% endif %}`).
 - Examples per auth library: [frameworks.md](frameworks.md), "Sign-in".
+
+### 7c. Language switcher (`setLanguage`)
+
+Only with app language `auto` and a language switcher that does **not** keep `<html lang>` up to
+date (step 1). The widget follows `Rawrrr.setLanguage()` first, then `<html lang>` (watched live),
+then the browser's language. Skip when `calls.setLanguage` > 0, or when the switcher already sets
+`<html lang>`.
+
+**Ask** **Add the call (Recommended)** or **Skip**, with the diff as the `preview`, then add one
+guarded call in the handler that runs when the language changes, and once at start-up with the
+initial language:
+
+```js
+// i18next
+i18n.on("languageChanged", (lng) => window.Rawrrr?.setLanguage?.(lng));
+// any switcher: where the app's locale changes
+window.Rawrrr?.setLanguage?.(locale);
+```
+
+- Pass the app's own BCP 47 code (`de`, `pt-BR`); `null` hands back to `<html lang>`.
+- One call per moment; no call per render. Examples: [frameworks.md](frameworks.md), "Language".
 
 ## 8. Instrument
 

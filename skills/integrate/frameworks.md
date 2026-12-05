@@ -91,3 +91,21 @@ can't call it: it belongs in client code or in the page template.
 | Server-rendered templates (Rails, Django, Laravel, PHP, Go) | the base layout, after the snippet | `<script>window.Rawrrr?.setUser?.({ id: "{{ user.id }}" })</script>` inside the signed-in branch, `…setUser?.(null)` in the signed-out branch; escape the id with the template's own escaping |
 
 One call per moment. If the app already calls it (step 0 shows `calls.setUser`), leave it.
+
+## Language (`Rawrrr.setLanguage`)
+
+Only for app language `auto` when the switcher doesn't keep `<html lang>` current (SKILL.md 7c). If
+it already sets `<html lang>` (or you can make it do so in one line the app wants anyway), no call is
+needed: the widget watches `<html lang>` live. Guarded, client-side only:
+
+| Library | Where | Call |
+|---|---|---|
+| i18next / react-i18next | once after `init`, and `i18n.on("languageChanged", …)` | `window.Rawrrr?.setLanguage?.(lng)` |
+| react-intl / FormatJS | where the `locale` passed to `IntlProvider` changes (an effect on it) | `window.Rawrrr?.setLanguage?.(locale)` |
+| next-intl, Next.js i18n routing | usually sets `<html lang={locale}>` in the root layout: then nothing; else an effect on `useLocale()` in a client component | `window.Rawrrr?.setLanguage?.(locale)` |
+| vue-i18n | `watch(() => i18n.global.locale.value, …, { immediate: true })` | `window.Rawrrr?.setLanguage?.(l)` |
+| svelte-i18n | `locale.subscribe((l) => …)` | `window.Rawrrr?.setLanguage?.(l ?? null)` |
+| Rails I18n, Django, server-rendered | set `<html lang="<%= I18n.locale %>">` / `{{ LANGUAGE_CODE }}` in the base layout instead | none |
+
+Pass a BCP 47 code (`de`, `pt-BR`; `pt_BR` is accepted); anything else is ignored. `null` hands back
+to `<html lang>`. If the app already calls it (`calls.setLanguage`), leave it.

@@ -16,11 +16,19 @@ plan, stop and escalate instead.
   ```
   git -C <checkout> worktree add ~/.rawrrr/worktrees/<repo>-<issue> -b rawrrr/<issue>-<slug> origin/<default-branch>
   ```
-  If it already exists (resume), reuse it.
+  If it already exists (resume), reuse it. If it is **missing** on resume (an unattended runner is
+  gone with its disk), recreate it from the pushed branch when there is one
+  (`git -C <checkout> worktree add ~/.rawrrr/worktrees/<repo>-<issue> origin/rawrrr/<issue>-<slug> -B rawrrr/<issue>-<slug>`),
+  otherwise from `origin/<default-branch>` as above, and start the implementation again.
 - Read the repo's `CLAUDE.md`, `CONTRIBUTING.md` and `README.md` in the worktree. Follow how changes
   land there: test commands, commit style, changelog, PR template, signing.
 
 ## 2. Implement with a subagent
+
+**Run it in the foreground and wait for it in the same turn.** Never start the implementer (or the
+reviewer) as a background task and end your turn "waiting for it": in a headless run (`claude -p`, a
+GitHub Action, a routine) the run ends with your turn, which kills the subagent, loses the worktree
+on a runner, and leaves the ticket In progress with the lease held.
 
 Start the `rawrrr:implementer` agent with the worktree as its working directory, permission mode
 `auto`, and no secrets in its environment. Give it:

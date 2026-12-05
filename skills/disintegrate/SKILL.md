@@ -1,6 +1,6 @@
 ---
 name: disintegrate
-description: Hide or remove rawrrr.io (the tiger feedback button) in this project. Offers two ways - hide the tiger (one switch, no code change, no deploy; integrate shows it again) or remove fully (the snippet, Rawrrr.log/setContext/setUser calls, the helper, data-rawrrr attributes and CSP entries) - and, if the user wants, turn off the AI loop or delete the rawrrr project in the dashboard. Use when the user says "remove rawrrr", "uninstall rawrrr", "disintegrate rawrrr", "hide the tiger", "turn off the feedback button", "take the tiger off the site", "remove the feedback widget", or runs /rawrrr:disintegrate. The opposite of /rawrrr:integrate. Safe to run again.
+description: Hide or remove rawrrr.io (the tiger feedback button) in this project. Offers two ways - hide the tiger (one switch, no code change, no deploy; integrate shows it again) or remove fully (the snippet, Rawrrr.log/setContext/setUser/setLanguage calls, the helper, data-rawrrr attributes and CSP entries) - and, if the user wants, turn off the AI loop or delete the rawrrr project in the dashboard. Use when the user says "remove rawrrr", "uninstall rawrrr", "disintegrate rawrrr", "hide the tiger", "turn off the feedback button", "take the tiger off the site", "remove the feedback widget", or runs /rawrrr:disintegrate. The opposite of /rawrrr:integrate. Safe to run again.
 argument-hint: "[hide|remove] [--keep-project]"
 ---
 
@@ -61,8 +61,8 @@ Unless the argument already chose, ask in **one** `AskUserQuestion` call:
      hidden. "Integrate rawrrr" shows it again in one step.
      (If `project.widget.visible` is already `hidden`, say it is already hidden and offer only
      **Remove fully** and **Leave it hidden**.)
-   - **Remove fully**: take rawrrr out of the code: the snippet, every `Rawrrr.log`, `setContext`
-     and `setUser` call, the helper and its types, `data-rawrrr` attributes, the CSP entries and
+   - **Remove fully**: take rawrrr out of the code: the snippet, every `Rawrrr.log`, `setContext`,
+     `setUser` and `setLanguage` call, the helper and its types, `data-rawrrr` attributes, the CSP entries and
      widget-only build settings. Its `preview` lists the files and counts ("34 log calls in 12
      files").
 2. **The rawrrr side** (header "rawrrr side"): **Keep the project (Recommended)**, **Turn the AI
@@ -88,7 +88,7 @@ counts; you still need every hit:
 
 - the snippet: the stub (`window.Rawrrr=window.Rawrrr||…`) and the script tag (`rawrrr.js` with
   `data-project="prj_…"`), in every shell or layout;
-- calls: `Rawrrr.log(`, `Rawrrr.setContext(`, `Rawrrr.setUser(`, `Rawrrr.timeline(`, `window.Rawrrr`,
+- calls: `Rawrrr.log(`, `Rawrrr.setContext(`, `Rawrrr.setUser(`, `Rawrrr.setLanguage(`, `Rawrrr.timeline(`, `window.Rawrrr`,
   and calls to a typed helper (often `src/lib/rawrrr.ts`, functions like `track()`/`logEvent()`/
   `setRawrrrContext()`; check its imports);
 - the helper file and any type declaration for `window.Rawrrr` (`*.d.ts`, `global.d.ts`);
@@ -101,9 +101,9 @@ counts; you still need every hit:
 Then:
 
 1. Remove the snippet (both lines) from every shell or layout.
-2. Remove each `log`, `setContext` and `setUser` call. Then the helper file, its type declarations
+2. Remove each `log`, `setContext`, `setUser` and `setLanguage` call. Then the helper file, its type declarations
    and imports, and any variables, props or effects that existed only to feed it. In auth code,
-   remove only the `setUser` line, never the sign-in logic.
+   remove only the `setUser` line, never the sign-in logic; in a language switcher, only the `setLanguage` line.
 3. Remove `data-rawrrr` attributes.
 4. Remove rawrrr's origin and the stub hash from the CSP; leave every other source as it was.
 5. Remove the version wiring and env vars added only for the widget.

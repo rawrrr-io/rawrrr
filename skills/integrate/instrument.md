@@ -41,6 +41,8 @@ window.Rawrrr?.setContext({ screen: "editor", doc: "Untitled 3", plan: "free" })
 
 Who is signed in is not a log event: it goes through `Rawrrr.setUser({ id })` / `setUser(null)`, once,
 in the auth code ([SKILL.md](SKILL.md) step 7b). A `Signed in` / `Signed out` story event next to it is fine.
+Likewise the page's language is not a log event or context: a switcher that doesn't set `<html lang>`
+calls `Rawrrr.setLanguage(code)` (step 7c); a `Switched language` story event next to it is fine.
 
 State that holds for a while (current document, mode, plan, chapter, feature flags) goes into
 `setContext()`, not into every message. `setContext` replaces the context, so pass the whole object.
