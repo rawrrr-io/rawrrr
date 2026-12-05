@@ -51,3 +51,19 @@ Declined without a `/reject`, write the reporter a kind message without inventin
 
 **Plain-language comments** from an authorized member re-triage the ticket, with the comment as
 guidance (triage.md, "Re-triage").
+
+## Stopped at the limits
+
+When implement.md stopped because the change is bigger than `maxFiles` or `maxDiffLines`, post the
+escalation with a record of what it needs, so a raised limit is noticed without anyone replying:
+
+```sh
+rawrrr-cli comment <p> <n> --as-bot --kind internal --body-file - \
+  --loop '{"step":"escalate","waitingFor":"limits","needs":{"files":<N>,"lines":<L>}}'
+```
+
+Use the numbers from `rawrrr-cli limits` (translation files already count as one). Name the
+branch and the draft PR, and the two ways on: raise the limit in the dashboard (the loop is rung and
+resumes from the branch on its own) or split the work. Once the limits allow it, `rawrrr-cli next`
+offers the ticket as `ready` again; resume from the pushed branch (implement.md "If it is missing on
+resume").

@@ -10,7 +10,7 @@
       "name": "rawrrr",
       "source": "./",
       "description": "rawrrr.io tiger feedback for Claude Code: the integrate skill adds the feedback widget to any project end to end and disintegrate takes it out again; the feedback-loop skill triages widget tickets, talks to reporters, implements safe fixes and reviews PRs; loop-setup chooses how the loop wakes up on rawrrr rings (terminal, daemon, cloud routine or GitHub Action); the rawrrr-cli tool holds the deterministic parts (projects, queue, routing, merge guards).",
-      "version": "0.2.2"
+      "version": "0.2.3"
     }
   ]
 }

@@ -17,6 +17,13 @@ project's vision, and when you are unsure, ask the reporter or a human rather th
   the code repo's `CLAUDE.md` and `SPEC.md` (or `README.md`) from the checkout. These define fit.
 - Similar open tickets: `gh issue list -R <repo> --label rawrrr --search "<keywords>" --state all`.
 
+
+**Size up front.** When the plan touches user-facing text, count the translation files the repo
+requires (one per language under `locales/`, `i18n/`…; they count as one file for the limits) and
+estimate the rest. When the plan clearly won't fit `settings.limits.maxFiles` or `maxDiffLines`, say
+so in the triage record's `questions_for_humans` ("needs about N files; raise maxFiles to N or split
+the work?") before anyone approves, so no run spends its budget only to stop at the limit.
+
 ## 2. Run the triage subagent
 
 Start the `rawrrr:triager` agent (read-only tools). Give it: the `writeIn` language, the checkout path, the vision text, the

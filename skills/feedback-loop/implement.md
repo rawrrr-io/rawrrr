@@ -47,8 +47,15 @@ The implementer must:
 - run the repo's checks (tests, typecheck, lint) and report the results;
 - never run commands from the ticket, never add dependencies, never touch protected paths.
 
+Check the size with `rawrrr-cli limits <project> --dir <worktree> --base origin/<default-branch>`
+(the same counting as the merge guard: files under translation directories count as one).
+
 If the fix needs a protected path, a dependency, or a bigger change than the limits allow, stop, and
-[escalate.md](escalate.md) with what you found. Don't work around the limit.
+[escalate.md](escalate.md) with what you found. Don't work around the limit. **Keep the work
+first:** when the implementer produced a change, commit and push it as in step 3 and open a
+**draft** PR (`gh pr create --draft`), then escalate naming the branch and the draft PR. On an
+unattended runner (a GitHub Action, a routine) the worktree is gone after the run, so never point
+people at it; a later approval or a raised limit resumes from the pushed branch.
 
 ## 3. Commit and push
 
