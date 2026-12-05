@@ -20,6 +20,10 @@ rawrrr-cli guard <pr-url> --json
   counts an authorized `/merge` made after the head commit as the human's approval for autonomy,
   auto-merge, `approve_merge` and human review. Checks, diff, paths and secrets still have to pass.
 
+The guard also fails when the ticket isn't screened by the rawrrr bot (rules `screened` and
+`screened-comments`: the label must be the bot's own, confirmed by rawrrr, and every reporter comment
+on the ticket screened). That failure always goes to a human; never touch the label to fix it.
+
 The guard also passes only when mode is `full`, the effective autonomy is `unattended` (calibration
 over) and auto-merge is on. In `review` autonomy, the loop never merges on its own.
 

@@ -70,3 +70,24 @@ printf '%s' 'STUB' | openssl dgst -sha256 -binary | openssl base64   # → 'sha2
 
 Recompute it whenever the stub changes. Update every place the policy is defined (dev server,
 production headers), then reload the page and confirm the console shows no CSP violations.
+
+## Sign-in (`Rawrrr.setUser`)
+
+Put the call where the app already learns about sign-in and sign-out; an auth state listener covers
+both, plus a session restored on page load. Always the app's stable, opaque user id as a string,
+never an email or name. Guard it so the app works without rawrrr:
+`window.Rawrrr?.setUser?.(…)`. Server-side code (route handlers, middleware, server components)
+can't call it: it belongs in client code or in the page template.
+
+| Auth | Where | Call |
+|---|---|---|
+| Firebase Auth | `onAuthStateChanged(auth, (u) => …)` | `window.Rawrrr?.setUser?.(u ? { id: u.uid } : null)` |
+| Supabase | `supabase.auth.onAuthStateChange((_e, s) => …)` | `window.Rawrrr?.setUser?.(s?.user ? { id: s.user.id } : null)` |
+| Auth.js / NextAuth | a small client component under `SessionProvider`, `useEffect` on `useSession()` | `status === "authenticated" ? { id: String(session.user.id) } : null` (skip while `status === "loading"`); needs the id in the session callback |
+| Clerk | client component, `useEffect` on `useUser()` | `isSignedIn ? { id: user.id } : null` (after `isLoaded`) |
+| Auth0 SPA / React | after `isAuthenticated` changes | `{ id: user.sub }` / `null` |
+| Own API (`/api/me`, a store) | where the store sets and clears the user | `{ id: String(me.id) }` after load or login, `null` after logout |
+| Vue / Pinia, Svelte stores | a `watch` / `subscribe` on the user in the store | the same |
+| Server-rendered templates (Rails, Django, Laravel, PHP, Go) | the base layout, after the snippet | `<script>window.Rawrrr?.setUser?.({ id: "{{ user.id }}" })</script>` inside the signed-in branch, `…setUser?.(null)` in the signed-out branch; escape the id with the template's own escaping |
+
+One call per moment. If the app already calls it (step 0 shows `calls.setUser`), leave it.

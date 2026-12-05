@@ -3,18 +3,23 @@
 The Claude Code plugin for [rawrrr.io](https://rawrrr.io): a pixel tiger feedback button
 for websites, apps and online books that files clear, reproducible reports as GitHub issues.
 
-- **`/rawrrr:integrate`** adds rawrrr to the project you have open: it signs you in, creates the
-  rawrrr project for your GitHub repo, offers a GitHub Projects board (an existing one, a new one or
-  none), puts the widget snippet into your app's shell, instruments the
+- **`/rawrrr:integrate`** adds rawrrr to the project you have open. It first checks whether rawrrr is
+  already there (new, hidden, visible or half done) and only does what is missing, so running it
+  again is safe. It signs you in, creates (or finds) the rawrrr project for your GitHub repo, asks
+  who should see the tiger (everyone, signed-in users or just your team), offers a GitHub Projects
+  board (an existing one, a new one or none), puts the widget snippet into your app's shell, instruments the
   UI with short descriptive events (so each report says what the user was doing), and checks the
   installation. It confirms the plan before creating the project and asks before filing a test report;
   committing and deploying follow your project's own rules and routine.
-- **`/rawrrr:disintegrate`** takes rawrrr out again: the snippet, the events, the helper and the
-  CSP entries, leaving your app as it was. Your GitHub issues stay; deleting the rawrrr project is
-  your call, in the dashboard.
+- **`/rawrrr:disintegrate`** hides the tiger with one switch (no code change, no deploy), or takes
+  rawrrr out fully: the snippet, the events, the helper and the CSP entries, leaving your app as it
+  was. Your GitHub issues stay; deleting the rawrrr project is your call, in the dashboard.
 - **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.
+- **`/rawrrr:loop-setup`** sets up how the loop wakes up when rawrrr rings (a new report, a reply,
+  a command): in an open terminal, as a background service on your machine, as a Claude Code cloud
+  routine, or as a GitHub Action. A short wizard, then a test ring.
 - **`rawrrr-cli`** is the small CLI the skills use. The plugin puts it on Claude's PATH.
 
 ## Install
@@ -44,8 +49,8 @@ ever shown.
 ## The loop
 
 See [the docs](https://rawrrr.io/docs/claude-code): `rawrrr-cli login`, `rawrrr-cli doctor`, then
-`/rawrrr:feedback-loop` interactively, `/loop /rawrrr:feedback-loop tick`, or
-`claude -p "/rawrrr:feedback-loop tick"` from cron or launchd.
+`/rawrrr:feedback-loop` interactively, or `/rawrrr:loop-setup` to have rawrrr wake it when there is
+work (terminal, daemon, cloud routine or GitHub Action).
 
 ## Contents
 
@@ -54,10 +59,11 @@ See [the docs](https://rawrrr.io/docs/claude-code): `rawrrr-cli login`, `rawrrr-
 skills/integrate/      SKILL.md, instrument.md, frameworks.md
 skills/disintegrate/   SKILL.md
 skills/feedback-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
+skills/loop-setup/     SKILL.md
 agents/                triager, implementer, reviewer
 bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 ```
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.1.4. MIT licence.
+Version 0.2.0. MIT licence.

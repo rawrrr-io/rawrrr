@@ -1,93 +1,136 @@
 ---
 name: disintegrate
-description: Remove rawrrr.io (the tiger feedback button) from this project - the widget snippet, Rawrrr.log()/setContext() instrumentation, the typed helper, data-rawrrr attributes and the CSP entries - and, if the user wants, turn off the AI loop and delete the rawrrr project in the dashboard. Use when the user says "remove rawrrr", "uninstall rawrrr", "disintegrate rawrrr", "take the tiger off the site", "remove the feedback widget", or runs /rawrrr:disintegrate. The opposite of /rawrrr:integrate.
-argument-hint: "[--keep-project]"
+description: Hide or remove rawrrr.io (the tiger feedback button) in this project. Offers two ways - hide the tiger (one switch, no code change, no deploy; integrate shows it again) or remove fully (the snippet, Rawrrr.log/setContext/setUser calls, the helper, data-rawrrr attributes and CSP entries) - and, if the user wants, turn off the AI loop or delete the rawrrr project in the dashboard. Use when the user says "remove rawrrr", "uninstall rawrrr", "disintegrate rawrrr", "hide the tiger", "turn off the feedback button", "take the tiger off the site", "remove the feedback widget", or runs /rawrrr:disintegrate. The opposite of /rawrrr:integrate. Safe to run again.
+argument-hint: "[hide|remove] [--keep-project]"
 ---
 
 # Disintegrate rawrrr
 
-You undo `/rawrrr:integrate` in the project in this session: the code changes come out cleanly, the
-app keeps working exactly as before, and the rawrrr side (project, tickets, board) changes only if
-the user says so. Arguments: `$ARGUMENTS` (`--keep-project`: only remove the code).
+You hide or undo `/rawrrr:integrate` in the project in this session. Hiding is one switch on
+rawrrr's side; removing takes the code out cleanly so the app keeps working exactly as before.
+GitHub issues, labels and the board are never touched. Arguments: `$ARGUMENTS` (`hide` or `remove`
+to skip the question; `--keep-project`: never offer deleting the project).
 
 ## Rules
 
-- **Code first, rawrrr second.** Removing the code is safe and reversible (git). Deleting the rawrrr
-  project is not: **Ask** before it, and send the user to the dashboard to do it themselves.
-- **Never touch GitHub issues, labels or the board.** Tickets already filed stay where they are: they
-  are the team's history. Say so in the summary.
-- **Leave the app working.** Remove a log call, not the code around it: if a handler did only
+- **Hiding first.** It is the default: instant, no code change, no deploy, fully reversible.
+- **Never delete the rawrrr project yourself.** Deleting it is in the dashboard, by a workspace
+  admin; you give the link.
+- **Never touch GitHub issues, labels or the board.** Tickets already filed stay: they are the
+  team's history. Say so in the summary.
+- **Leave the app working.** Remove a rawrrr call, not the code around it: if a handler did only
   `Rawrrr.log(…)`, remove the handler only when nothing else uses it; keep every other line.
-- Commit, push and deploy the way this project already does (its `CLAUDE.md` and routine); this skill
-  adds no rule of its own.
+- **Idempotent.** Hiding a hidden tiger, or removing code that is already gone, changes nothing;
+  say "already hidden" or "already removed" and stop.
+- Edit files with your own file tools, not shell one-liners (they differ between macOS, Linux and
+  Windows). Commit, push and deploy the way this project already does; this skill adds no rule of
+  its own.
+- **Questions are a wizard** (SPEC §11.3): every choice is an `AskUserQuestion` call, never free
+  text: 2–4 options, the recommended one first with "(Recommended)" at the end of its label, each
+  question saying what you found so it stands on its own ("rawrrr is visible on app.acme.com with
+  34 log calls in 12 files. How do you want to take it off?"), related questions in one call (up to
+  4), and a `preview` where the user compares concrete things (the files and counts to remove, the
+  privacy-page edit). "Other" is always offered by the tool.
+- **Unattended runs ask nothing.** In `claude -p` or any run without a user: do only what the
+  argument already chose (`hide` or `remove`); without one, stop and say the user must choose.
 - `rawrrr-cli` is on PATH while the plugin is enabled; otherwise use
-  `node "${CLAUDE_PLUGIN_ROOT}/bin/rawrrr-cli"`. Add `--json` when you parse output.
+  `node "${CLAUDE_PLUGIN_ROOT}/bin/rawrrr-cli"`.
 
-## 1. Find everything rawrrr added (read-only)
+## 1. Find the state (read-only)
 
-Search the whole repo (not `node_modules`, build output or lock files) and list each hit by file:
+Run `rawrrr-cli project find` from the project root (it prints JSON; see the `integrate` skill,
+step 0). Say what you found in one line, then:
 
-- the snippet: the stub (`window.Rawrrr=window.Rawrrr||{q:[]…`) and the script tag (`rawrrr.js` with
-  `data-project="prj_…"`); note the project id;
-- instrumentation: `Rawrrr.log(`, `Rawrrr.setContext(`, `Rawrrr.timeline(`, `window.Rawrrr`, and
-  calls to the typed helper (often `src/lib/rawrrr.ts`, functions like `track()`/`logEvent()`/
+- `state: null` (not signed in) and a snippet in the code: hiding needs sign-in. Run the `signIn`
+  command it prints (`rawrrr-cli login --integrate`; the user approves in the browser), then run
+  `project find` again. If the user only wants the code removed, you can skip sign-in.
+- `state: "new"`, no snippet and no calls: nothing to remove. Say so and stop.
+- `membership` in `gaps`: the project belongs to a workspace this account isn't in. You can remove
+  the code, but hiding needs a member: give the dashboard link and suggest asking that workspace's
+  admin.
+- Otherwise note the project (`project.id`, `project.name`, `project.widget.visible`) and the code
+  counts (`calls`, `snippet.files`).
+
+## 2. Offer the two ways (one wizard call)
+
+Unless the argument already chose, ask in **one** `AskUserQuestion` call:
+
+1. **How to take it off** (header "Disintegrate"):
+   - **Hide the tiger (Recommended)**: visitors stop seeing it right away, on every site, with no
+     code change and no deploy. The snippet and log calls stay in the code and cost nothing while
+     hidden. "Integrate rawrrr" shows it again in one step.
+     (If `project.widget.visible` is already `hidden`, say it is already hidden and offer only
+     **Remove fully** and **Leave it hidden**.)
+   - **Remove fully**: take rawrrr out of the code: the snippet, every `Rawrrr.log`, `setContext`
+     and `setUser` call, the helper and its types, `data-rawrrr` attributes, the CSP entries and
+     widget-only build settings. Its `preview` lists the files and counts ("34 log calls in 12
+     files").
+2. **The rawrrr side** (header "rawrrr side"): **Keep the project (Recommended)**, **Turn the AI
+   loop off**, or **Delete the project in the dashboard** (leave that option out with
+   `--keep-project`). Ask it only when a project exists and you can reach it.
+3. Only if a privacy page mentions the widget (header "Privacy page"): **Keep the paragraph until
+   old reports are handled (Recommended)** or **Remove the paragraph**, with the proposed edit as
+   the `preview`.
+
+## 3a. Hide the tiger
+
+```sh
+rawrrr-cli project set <id> --widget hidden
+```
+
+That's all. Confirm the result says the tiger is hidden. No commit, no deploy. Go to step 5 for the
+loop, if the user asked.
+
+## 3b. Remove fully
+
+Search the whole repo (not `node_modules`, build output or lock files). `project find` gives the
+counts; you still need every hit:
+
+- the snippet: the stub (`window.Rawrrr=window.Rawrrr||…`) and the script tag (`rawrrr.js` with
+  `data-project="prj_…"`), in every shell or layout;
+- calls: `Rawrrr.log(`, `Rawrrr.setContext(`, `Rawrrr.setUser(`, `Rawrrr.timeline(`, `window.Rawrrr`,
+  and calls to a typed helper (often `src/lib/rawrrr.ts`, functions like `track()`/`logEvent()`/
   `setRawrrrContext()`; check its imports);
-- the helper file itself and any type declaration for `window.Rawrrr` (`*.d.ts`, `global.d.ts`);
+- the helper file and any type declaration for `window.Rawrrr` (`*.d.ts`, `global.d.ts`);
 - `data-rawrrr` / `data-rawrrr-*` attributes;
-- the CSP: `rawrrr.io`, `rawrrr.zengarden.space` and the stub's `'sha256-…'` hash in `script-src`,
-  `connect-src`, `img-src` (meta tags, server headers, `_headers`, `vercel.json`, `netlify.toml`,
-  nginx or framework config);
-- mentions in docs, privacy pages or the README that describe the widget, and env vars or build
-  settings added for it (e.g. `data-app-version` wiring).
+- the CSP: rawrrr's origin (the snippet's `src` host) and the stub's `'sha256-…'` hash in
+  `script-src`, `connect-src`, `img-src` (meta tags, server headers, `_headers`, `vercel.json`,
+  `netlify.toml`, nginx or framework config);
+- env vars or build settings added only for the widget (e.g. `data-app-version` wiring).
 
-If nothing is found, say so and stop.
-
-## 2. Plan (one message)
-
-Send **one** message and wait for the user's OK or changes:
-
-- **Code:** the files and what goes from each (counts are enough for log calls: "34 log calls in
-  12 files").
-- **rawrrr project** `<name>` (`prj_…`, from `rawrrr-cli project list`), unless `--keep-project`:
-  - **Keep it** (default): nothing changes on rawrrr; the widget simply stops loading. Easy to undo.
-  - **Turn the AI loop off**: the loop stops working on this project's tickets.
-  - **Delete it**: in the dashboard, by a workspace admin. The project, its settings and its AI key
-    are removed; GitHub issues stay. Cannot be undone from here.
-- **Privacy text:** if a privacy page mentions the widget, propose the edit (removing the paragraph,
-  or keeping it until old reports are handled; the user decides).
-
-## 3. Remove the code
+Then:
 
 1. Remove the snippet (both lines) from every shell or layout.
-2. Remove each log and context call. Then remove the helper file, its type declarations and imports,
-   and any variables, props or effects that existed only to feed it.
+2. Remove each `log`, `setContext` and `setUser` call. Then the helper file, its type declarations
+   and imports, and any variables, props or effects that existed only to feed it. In auth code,
+   remove only the `setUser` line, never the sign-in logic.
 3. Remove `data-rawrrr` attributes.
-4. Remove the rawrrr origins and the stub hash from the CSP; leave every other source as it was.
-5. Remove the `data-app-version` wiring and env vars added only for the widget.
-6. Apply the agreed docs and privacy edits.
-7. Search again (step 1): no hits may remain except the user's chosen privacy text.
+4. Remove rawrrr's origin and the stub hash from the CSP; leave every other source as it was.
+5. Remove the version wiring and env vars added only for the widget.
+6. Apply the agreed privacy and docs edits.
+7. Run `rawrrr-cli project find` again: `snippet.present` must be false and every `calls` count 0
+   (except text the user chose to keep).
 
-## 4. Verify
+## 4. Verify (remove only)
 
-Build, lint and run the project's tests; fix what you broke. If the app runs locally, open it and
-check the main screens load without console errors and without the tiger. Ship it the way the project
-normally ships changes.
+Build, lint and run the project's tests with its own scripts; fix what you broke. If the app runs
+locally, open it and check the main screens load without console errors and without the tiger.
+Ship it the way the project normally ships changes.
 
 ## 5. rawrrr side (only what the user chose)
 
-Both are dashboard-only (agent tokens can't change them). Give the user the link and what to press:
+Dashboard-only; give the user the link and what to press:
 
-- **Loop off:** `<server>/app/p/<id>?tab=loop`, mode **Off**.
-- **Delete:** `<server>/app/p/<id>?tab=settings`, **Remove project** at the bottom (a workspace
-  admin). Don't do it for them.
+- **Loop off:** `<server>/app/p/<id>`, the AI loop tab, mode **Off**.
+- **Delete:** `<server>/app/p/<id>`, settings, **Remove project** at the bottom (a workspace admin).
+  Don't do it for them.
 
-`<server>` is the rawrrr server the CLI uses (`rawrrr-cli doctor` shows it; normally
-`https://rawrrr.io`).
-- If the AI loop ran on this machine, its local checkout and state are untouched; mention
-  `rawrrr-cli doctor` to see them.
+`<server>` is the rawrrr server in `project find` (`server`). If the AI loop ran on this machine,
+its local checkout and state are untouched; mention `rawrrr-cli doctor` to see them.
 
 ## 6. Finish
 
-Summarise: the files changed, what was removed (snippet, N log calls, helper, attributes, CSP), what
-happened on rawrrr (kept, loop off, or delete link given), and that GitHub issues, labels and the
-board are unchanged. To remove the plugin itself: `/plugin uninstall rawrrr`.
+Summarise in plain words: hidden (and how to show it again: "integrate rawrrr") or removed (files
+changed, N calls, helper, attributes, CSP), what happened on rawrrr (kept, loop off, or delete link
+given), and that GitHub issues, labels and the board are unchanged. To remove the plugin itself:
+`/plugin uninstall rawrrr`.

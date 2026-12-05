@@ -39,6 +39,9 @@ window.Rawrrr?.setContext({ screen: "editor", doc: "Untitled 3", plan: "free" })
 | Retries, slow, offline | `Retrying save (2/3)`, `Went offline`, `Back online`, `Still loading library after 10s` | a log per retry tick |
 | Sign-in and plan | `Signed in`, `Signed out`, `Upgrade dialog shown` | `Signed in as anna@x.com` |
 
+Who is signed in is not a log event: it goes through `Rawrrr.setUser({ id })` / `setUser(null)`, once,
+in the auth code ([SKILL.md](SKILL.md) step 7b). A `Signed in` / `Signed out` story event next to it is fine.
+
 State that holds for a while (current document, mode, plan, chapter, feature flags) goes into
 `setContext()`, not into every message. `setContext` replaces the context, so pass the whole object.
 

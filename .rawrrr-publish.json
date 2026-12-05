@@ -1,6 +1,6 @@
 {
   "note": "Files written by `npm run publish:plugin` in the rawrrr monorepo; it removes these when they are no longer published.",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "files": [
     ".claude-plugin/icon.png",
     ".claude-plugin/marketplace.json",
@@ -21,6 +21,7 @@
     "skills/feedback-loop/triage.md",
     "skills/integrate/SKILL.md",
     "skills/integrate/frameworks.md",
-    "skills/integrate/instrument.md"
+    "skills/integrate/instrument.md",
+    "skills/loop-setup/SKILL.md"
   ]
 }
