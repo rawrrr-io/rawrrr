@@ -2595,6 +2595,10 @@ var AgentApi = class {
   screened(req) {
     return this.http.post("/agent/screened", req);
   }
+  /** A named GitHub op run by rawrrr's app on the project's board/issue repo (fallback where gh GraphQL is blocked). */
+  github(req) {
+    return this.http.post("/agent/github", req);
+  }
   comment(c) {
     return this.http.post("/agent/comment", c, { "idempotency-key": randomUUID() });
   }
@@ -2726,6 +2730,49 @@ var UsageError = class extends Error {
 
 // src/gh.ts
 import { execFile } from "node:child_process";
+
+// ../shared/src/github.ts
+var ISSUE_FIELDS = `
+  number title url state
+  repository { nameWithOwner }
+  labels(first: 50) { nodes { name } }
+  comments(last: 1) { nodes { createdAt body author { login __typename } } }
+`;
+var GH_OPS = {
+  /** vars: id (board node id), after */
+  boardPage: `query RawrrrCliBoardPage($id: ID!, $after: String) {
+  node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { id isArchived
+      fieldValues(first: 30) { nodes { ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } } } }
+      content { ... on Issue { ${ISSUE_FIELDS} } }
+    }
+  } } }
+}`,
+  /** vars: owner, name, after */
+  labelPage: `query RawrrrCliLabelPage($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 100, after: $after, states: OPEN, labels: ["${LABEL.ticket}"], orderBy: { field: CREATED_AT, direction: ASC }) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ${ISSUE_FIELDS} }
+    }
+  }
+}`,
+  /** vars: owner, name, n */
+  issueInfo: `query RawrrrCliIssueInfo($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { issue(number: $n) {
+      id state labels(first: 100) { nodes { name } } projectItems(first: 20) { nodes { id project { id } } } } } }`,
+  /** vars: id (board node id) */
+  boardFields: `query RawrrrCliBoardFields($id: ID!) { node(id: $id) { ... on ProjectV2 { fields(first: 50) { nodes {
+      ... on ProjectV2FieldCommon { id name dataType }
+      ... on ProjectV2SingleSelectField { options { id name } } } } } } }`,
+  /** vars: p (board node id), c (issue node id) */
+  addItem: `mutation RawrrrCliAddItem($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }`,
+  /** vars: p (board node id), i (item id), f (field id), v (ProjectV2FieldValue) */
+  setField: `mutation RawrrrCliSetField($p: ID!, $i: ID!, $f: ID!, $v: ProjectV2FieldValue!) { updateProjectV2ItemFieldValue(input: { projectId: $p, itemId: $i, fieldId: $f, value: $v }) { projectV2Item { id } } }`
+};
+var GH_OP_NAMES = Object.keys(GH_OPS);
+
+// src/gh.ts
 var GhError = class extends Error {
   constructor(message, stderr, exitCode) {
     super(message);
@@ -2751,6 +2798,36 @@ var runGh = (args, input) => new Promise((resolve3, reject) => {
 var Gh = class {
   constructor(run = runGh) {
     this.run = run;
+  }
+  /** Set by the CLI when logged in: where `op` goes when gh can't run GraphQL (cloud routines: REST only). */
+  server = null;
+  /** gh's GraphQL failed for transport or auth reasons in this run; later ops go straight to the server. */
+  graphqlBlocked = null;
+  /** How the last `op` ran (for messages and tests). */
+  lastVia = null;
+  /**
+   * A named op from @rawrrr/shared/github. Uses gh first; when gh's GraphQL is unavailable (HTTP 403, gh missing,
+   * no auth) and a server is set, the same op goes to rawrrr, which runs it with its GitHub App on the project's own
+   * board and issue repo. GraphQL errors about the data itself are not retried.
+   */
+  async op(op, vars, project) {
+    if (!this.graphqlBlocked) {
+      try {
+        const r = await this.graphql(GH_OPS[op], vars);
+        this.lastVia = "gh";
+        return r;
+      } catch (e) {
+        if (!this.server || e instanceof GhError && e.message.startsWith("GraphQL:")) throw e;
+        this.graphqlBlocked = e.message;
+      }
+    }
+    try {
+      const r = await this.server(project, op, vars);
+      this.lastVia = "rawrrr";
+      return r;
+    } catch (e) {
+      throw new Error(`board/issue read failed: gh GraphQL: ${this.graphqlBlocked}; via rawrrr: ${e.message}`);
+    }
   }
   async json(args, input) {
     const out = await this.run(args, input);
@@ -2792,33 +2869,24 @@ function parsePrRef(ref) {
 var sameRepo = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 // src/board.ts
-async function issueInfo(gh, repo2, number3) {
+async function issueInfo(gh, project, repo2, number3) {
   const { owner, name } = splitRepo(repo2);
-  const r = await gh.graphql(
-    `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { issue(number: $n) {
-      id state labels(first: 100) { nodes { name } } projectItems(first: 20) { nodes { id project { id } } } } } }`,
-    { owner, name, n: number3 }
-  );
+  const r = await gh.op("issueInfo", { owner, name, n: number3 }, project);
   const i = r.repository.issue;
   if (!i) throw new Error(`${repo2}#${number3} not found`);
   return { id: i.id, state: i.state, labels: i.labels.nodes.map((l) => l.name), items: i.projectItems.nodes.map((n) => ({ id: n.id, projectId: n.project.id })) };
 }
-async function boardFields(gh, projectId2) {
-  const r = await gh.graphql(
-    `query($id: ID!) { node(id: $id) { ... on ProjectV2 { fields(first: 50) { nodes {
-      ... on ProjectV2FieldCommon { id name dataType }
-      ... on ProjectV2SingleSelectField { options { id name } } } } } } }`,
-    { id: projectId2 }
-  );
+async function boardFields(gh, project, projectId2) {
+  const r = await gh.op("boardFields", { id: projectId2 }, project);
   return r.node?.fields.nodes.filter((f) => f && f.id) ?? [];
 }
-async function ensureItem(gh, projectId2, info) {
+async function ensureItem(gh, project, projectId2, info) {
   const existing = info.items.find((i) => i.projectId === projectId2);
   if (existing) return existing.id;
-  const r = await gh.graphql(`mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }`, { p: projectId2, c: info.id });
+  const r = await gh.op("addItem", { p: projectId2, c: info.id }, project);
   return r.addProjectV2ItemById.item.id;
 }
-async function setField(gh, projectId2, itemId, field, value) {
+async function setField(gh, project, projectId2, itemId, field, value) {
   let v;
   if (field.options) {
     const opt = field.options.find((o) => o.name.toLowerCase() === value.toLowerCase());
@@ -2827,10 +2895,7 @@ async function setField(gh, projectId2, itemId, field, value) {
     value = opt.name;
   } else if (field.dataType === "NUMBER") v = { number: Number(value) };
   else v = { text: value };
-  await gh.graphql(
-    `mutation($p: ID!, $i: ID!, $f: ID!, $v: ProjectV2FieldValue!) { updateProjectV2ItemFieldValue(input: { projectId: $p, itemId: $i, fieldId: $f, value: $v }) { projectV2Item { id } } }`,
-    { p: projectId2, i: itemId, f: field.id, v }
-  );
+  await gh.op("setField", { p: projectId2, i: itemId, f: field.id, v }, project);
   return value;
 }
 async function editLabels(gh, repo2, number3, add, remove) {
@@ -2852,14 +2917,14 @@ function assertStatus(s) {
   return hit;
 }
 async function setStatus(gh, p, number3, status) {
-  const info = await issueInfo(gh, p.issueRepo, number3);
+  const info = await issueInfo(gh, p.id, p.issueRepo, number3);
   let via;
   if (p.board) {
-    const fields = await boardFields(gh, p.board.projectNodeId);
+    const fields = await boardFields(gh, p.id, p.board.projectNodeId);
     const f = fields.find((x) => x.name === "Status");
     if (!f) throw new Error(`board "${p.board.title}" has no Status field`);
-    const item = await ensureItem(gh, p.board.projectNodeId, info);
-    await setField(gh, p.board.projectNodeId, item, f, status);
+    const item = await ensureItem(gh, p.id, p.board.projectNodeId, info);
+    await setField(gh, p.id, p.board.projectNodeId, item, f, status);
     via = "board";
   } else {
     const want = LABEL.status(status);
@@ -2893,7 +2958,7 @@ function validateFieldUpdate(u) {
   return out;
 }
 async function setFields(gh, p, number3, u) {
-  const info = await issueInfo(gh, p.issueRepo, number3);
+  const info = await issueInfo(gh, p.id, p.issueRepo, number3);
   const add = [];
   const remove = [];
   if (u.category) {
@@ -2908,8 +2973,8 @@ async function setFields(gh, p, number3, u) {
   const boardFieldsSet = {};
   const skipped = [];
   if (p.board) {
-    const fields = await boardFields(gh, p.board.projectNodeId);
-    const item = await ensureItem(gh, p.board.projectNodeId, info);
+    const fields = await boardFields(gh, p.id, p.board.projectNodeId);
+    const item = await ensureItem(gh, p.id, p.board.projectNodeId, info);
     const wanted = [
       ["Category", u.category],
       ["Risk", u.risk],
@@ -2924,7 +2989,7 @@ async function setFields(gh, p, number3, u) {
         skipped.push(`${name} (no such board field)`);
         continue;
       }
-      boardFieldsSet[name] = await setField(gh, p.board.projectNodeId, item, f, value);
+      boardFieldsSet[name] = await setField(gh, p.id, p.board.projectNodeId, item, f, value);
     }
   } else if (u.effort || u.priority || u.decider) skipped.push("effort/priority/decider need a linked board");
   return { labels: add, boardFields: boardFieldsSet, skipped };
@@ -4659,29 +4724,6 @@ function sortQueue(items) {
     (a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier) || priorityRank(a.priority) - priorityRank(b.priority) || a.boardIndex - b.boardIndex || a.number - b.number
   );
 }
-var ISSUE_FIELDS = `
-  number title url state
-  repository { nameWithOwner }
-  labels(first: 50) { nodes { name } }
-  comments(last: 1) { nodes { createdAt body author { login __typename } } }
-`;
-var BOARD_QUERY = `query($id: ID!, $after: String) {
-  node(id: $id) { ... on ProjectV2 { items(first: 100, after: $after) {
-    pageInfo { hasNextPage endCursor }
-    nodes { id isArchived
-      fieldValues(first: 30) { nodes { ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } } } }
-      content { ... on Issue { ${ISSUE_FIELDS} } }
-    }
-  } } }
-}`;
-var LABEL_QUERY = `query($owner: String!, $name: String!, $after: String) {
-  repository(owner: $owner, name: $name) {
-    issues(first: 100, after: $after, states: OPEN, labels: ["${LABEL.ticket}"], orderBy: { field: CREATED_AT, direction: ASC }) {
-      pageInfo { hasNextPage endCursor }
-      nodes { ${ISSUE_FIELDS} }
-    }
-  }
-}`;
 function lastKind(issue2, members2, project) {
   const c = issue2.comments.nodes[0];
   if (!c) return null;
@@ -4705,9 +4747,9 @@ async function collectCandidates(gh, config2, onlyProject) {
       let after = null;
       let index = 0;
       do {
-        const data = await gh.graphql(BOARD_QUERY, { id: boardId, after });
+        const data = await gh.op("boardPage", { id: boardId, after }, ps[0].id);
         const items = data.node?.items;
-        if (!items) throw new Error("board not found or not readable (gh needs the 'project' scope)");
+        if (!items) throw new Error("board not found or not readable (gh needs the 'project' scope, or the rawrrr app can't see it)");
         for (const node2 of items.nodes) {
           const pos = index++;
           const issue2 = node2.content;
@@ -4749,7 +4791,7 @@ async function collectCandidates(gh, config2, onlyProject) {
       let after = null;
       let index = 0;
       do {
-        const data = await gh.graphql(LABEL_QUERY, { owner, name, after });
+        const data = await gh.op("labelPage", { owner, name, after }, p.id);
         const issues = data.repository?.issues;
         if (!issues) throw new Error("repository not readable");
         for (const issue2 of issues.nodes) {
@@ -6211,7 +6253,7 @@ function tickMarker(c, how) {
   } catch {
   }
 }
-var VERSION = true ? "0.2.3" : "dev";
+var VERSION = true ? "0.2.4" : "dev";
 var leaseText = (l) => `${l.id} held by ${l.holder}${l.note ? ` (${l.note})` : ""} since ${l.acquiredAt} until ${l.expiresAt}`;
 async function cmdLock(c) {
   const action = c.args.positionals[1] ?? "status";
@@ -6677,12 +6719,13 @@ ${loopText(w2)}`);
 }
 
 // src/cli.ts
-var VERSION2 = true ? "0.2.3" : "dev";
+var VERSION2 = true ? "0.2.4" : "dev";
 var HELP = `rawrrr-cli ${VERSION2} \u2014 rawrrr feedback-loop helpers
 
   rawrrr-cli login [--server URL] [--integrate [--name N]] [--force]   device-code login; stores the agent token (0600)
                                                 --integrate: scopes loop + projects (a workspace owner approves)
                                                 idempotent: reuses a working login with those scopes; a new one revokes the token it replaces
+  rawrrr-cli version | --version               the CLI version (exit 0); help | --help likewise
   rawrrr-cli whoami                             server (and why), token name, workspace, scopes \u2014 never the value
   rawrrr-cli logout [--server URL]              revoke the stored token for that server and forget it
   rawrrr-cli doctor [--save]                    check gh auth, token, checkouts (--save writes detected checkouts)
@@ -6758,6 +6801,7 @@ var Ctx = class {
     this.args = args;
     this.io = io;
     this.gh = io.gh ?? new Gh();
+    this.gh.server ??= async (project, op, vars) => (await this.api().github({ project, op, vars })).data;
   }
   cfg = null;
   apiInst = null;
@@ -6988,12 +7032,12 @@ async function cmdNext(c) {
   const next = queue[0] ?? null;
   const pick2 = (q) => ({ project: q.project, issue: q.number, repo: q.repo, title: q.title, url: q.url, status: q.status ?? "Inbox", priority: q.priority, tier: q.tier, reason: q.reason, mode: q.mode, screened: q.screened ?? null });
   c.emit({ next: next && pick2(next), queue: queue.slice(0, limit).map(pick2), total: queue.length, errors }, () => {
-    const lines = next ? [`next: ${next.project} #${next.number} [${next.tier}] ${next.reason} \u2014 ${next.title}`, `      ${next.url}`, `      ${next.screened ? "screened by the bot" : "NOT screened: triage read-only, no code"}`] : ["next: nothing to do"];
+    const lines = next ? [`next: ${next.project} #${next.number} [${next.tier}] ${next.reason} \u2014 ${next.title}`, `      ${next.url}`, `      ${next.screened ? "screened by the bot" : "NOT screened: triage read-only, no code"}`] : [errors.length ? 'next: UNKNOWN \u2014 the queue could not be read (see below); this is not "nothing to do"' : "next: nothing to do"];
     for (const q of queue.slice(1, limit)) lines.push(`  then ${q.project} #${q.number} [${q.tier}] ${q.priority ?? ""} ${q.title}`);
-    for (const e of errors) lines.push(`warning: ${e}`);
+    for (const e of errors) lines.push(`${next ? "warning" : "error"}: ${e}`);
     return lines.join("\n");
   });
-  return 0;
+  return !next && errors.length ? 2 : 0;
 }
 async function screenItems(c, cfg, items) {
   const out = /* @__PURE__ */ new Map();
@@ -7556,11 +7600,15 @@ var COMMANDS2 = {
 async function main(argv, io) {
   const args = parseArgs(argv);
   const cmd = args.positionals[0];
-  if (!cmd || cmd === "help" || args.flags.help && !cmd) {
-    io.out(HELP);
-    return cmd ? 0 : 2;
+  if (!cmd && args.flags.version) {
+    io.out(VERSION2);
+    return 0;
   }
-  if (cmd === "version" || cmd === "--version") {
+  if (!cmd || cmd === "help") {
+    io.out(HELP);
+    return cmd || args.flags.help ? 0 : 2;
+  }
+  if (cmd === "version") {
     io.out(VERSION2);
     return 0;
   }

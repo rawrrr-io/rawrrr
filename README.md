@@ -13,7 +13,8 @@ for websites, apps and online books that files clear, reproducible reports as Gi
   committing and deploying follow your project's own rules and routine.
 - **`/rawrrr:disintegrate`** hides the tiger with one switch (no code change, no deploy), or takes
   rawrrr out fully: the snippet, the events, the helper and the CSP entries, leaving your app as it
-  was. Your GitHub issues stay; deleting the rawrrr project is your call, in the dashboard.
+  was. It also stops the loop (routine, Action, webhook or daemon), cleans the repo config and signs
+  you out. Your GitHub issues stay; deleting the project or workspace is your call, in the dashboard.
 - **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.
@@ -66,4 +67,4 @@ bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.2.3. MIT licence.
+Version 0.2.4. MIT licence.

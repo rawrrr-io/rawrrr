@@ -26,7 +26,10 @@ If `rawrrr-cli` is not on PATH, use `node "${CLAUDE_PLUGIN_ROOT}/bin/rawrrr-cli"
    the rawrrr platform, so it also holds off runs on other machines, routines and Actions. Exit
    code 1 means another run holds it (the output names the holder), so stop at once; rawrrr notes
    any ring meanwhile and rings `follow_up` when that run releases. Remember the `lock.id`.
-2. `rawrrr-cli next --json`. If `next` is null, go to step 5.
+2. `rawrrr-cli next --json`. If `next` is null, go to step 5. Exit code 2 means the queue could not be read
+   (the `errors` say why): that is not an empty queue. Report it in step 5 with
+   `--outcome failed --detail "queue unreadable: <first error>"` and stop. Without `gh` GraphQL access (cloud
+   routines) the CLI already reads the board through rawrrr, so this means rawrrr could not either.
 3. Load the item with `rawrrr-cli ticket <project> <issue>` (the `--json` form has everything). Check
    `screen.screened` first (see "The screened gate" below), then handle it by its `tier`:
    - `triage`: follow [triage.md](triage.md).
