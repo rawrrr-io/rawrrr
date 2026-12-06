@@ -10,8 +10,8 @@ reminders after 3 days and hand-over after 7).
    `decision.approveMerge`. If nobody is available, the decision already falls back to the owner.
 2. **Exactly once**: if `rawrrr-cli ticket` already shows an `escalate` loop record for the same person and
    question, don't post again. Just make sure the status is right and stop.
-3. Assign: `gh issue edit <n> -R <issue-repo> --add-assignee <login>` (for a PR, also
-   `gh pr edit <pr> -R <code-repo> --add-assignee <login>`).
+3. Assign: `gh api -X POST repos/<issue-repo>/issues/<n>/assignees -f "assignees[]=<login>"` (for a PR,
+   also the same call on `repos/<code-repo>/issues/<pr>`; a PR is an issue to this endpoint).
 4. `rawrrr-cli set <p> <n> --decider <login>`, then `rawrrr-cli status <p> <n> "Needs decision"` (or `"In review"` for a PR).
 5. Post **one self-contained internal comment** that @mentions the person and covers:
    - **Asked:** what the reporter asked, in one or two neutral sentences of your own (not a quote of

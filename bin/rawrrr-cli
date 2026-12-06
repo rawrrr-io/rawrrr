@@ -2910,15 +2910,16 @@ async function setField(gh, project, projectId2, itemId, field, value) {
 }
 async function editLabels(gh, repo2, number3, add, remove) {
   if (!add.length && !remove.length) return;
-  const args = ["issue", "edit", String(number3), "-R", repo2];
-  for (const l of add) args.push("--add-label", l);
-  for (const l of remove) args.push("--remove-label", l);
-  try {
-    await gh.run(args);
-  } catch (e) {
-    if (!(e instanceof GhError) || !/not found/i.test(e.stderr)) throw e;
-    for (const l of add) await gh.run(["label", "create", l, "-R", repo2, "--force", "--color", "E8590C"]).catch(() => void 0);
-    await gh.run(args);
+  if (add.length) {
+    for (const l of add) await gh.apiWrite("POST", `repos/${repo2}/labels`, { name: l, color: "E8590C" }).catch(() => void 0);
+    await gh.apiWrite("POST", `repos/${repo2}/issues/${number3}/labels`, { labels: add });
+  }
+  for (const l of remove) {
+    try {
+      await gh.run(["api", "-X", "DELETE", `repos/${repo2}/issues/${number3}/labels/${encodeURIComponent(l)}`]);
+    } catch (e) {
+      if (!(e instanceof GhError) || !e.notFound) throw e;
+    }
   }
 }
 function assertStatus(s) {
@@ -2945,7 +2946,7 @@ async function setStatus(gh, p, number3, status) {
   let closed = null;
   if ((status === "Done" || status === "Declined") && info.state === "OPEN") {
     closed = status === "Done" ? "completed" : "not planned";
-    await gh.run(["issue", "close", String(number3), "-R", p.issueRepo, "--reason", closed]);
+    await gh.apiWrite("PATCH", `repos/${p.issueRepo}/issues/${number3}`, { state: "closed", state_reason: closed === "completed" ? "completed" : "not_planned" });
   }
   return { project: p.id, issue: number3, status, via, closed };
 }
@@ -6263,7 +6264,7 @@ function tickMarker(c, how) {
   } catch {
   }
 }
-var VERSION = true ? "0.2.5" : "dev";
+var VERSION = true ? "0.2.6" : "dev";
 var leaseText = (l) => `${l.id} held by ${l.holder}${l.note ? ` (${l.note})` : ""} since ${l.acquiredAt} until ${l.expiresAt}`;
 async function cmdLock(c) {
   const action = c.args.positionals[1] ?? "status";
@@ -6729,7 +6730,7 @@ ${loopText(w2)}`);
 }
 
 // src/cli.ts
-var VERSION2 = true ? "0.2.5" : "dev";
+var VERSION2 = true ? "0.2.6" : "dev";
 var HELP = `rawrrr-cli ${VERSION2} \u2014 rawrrr feedback-loop helpers
 
   rawrrr-cli login [--server URL] [--integrate [--name N]] [--force]   device-code login; stores the agent token (0600)

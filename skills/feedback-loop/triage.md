@@ -15,7 +15,7 @@ project's vision, and when you are unsure, ask the reporter or a human rather th
   before they reported, so use it to reproduce, locate the affected code and judge the category.
 - The vision: `settings.vision.text`, or the file at `settings.vision.path` in the checkout. Also read
   the code repo's `CLAUDE.md` and `SPEC.md` (or `README.md`) from the checkout. These define fit.
-- Similar open tickets: `gh issue list -R <repo> --label rawrrr --search "<keywords>" --state all`.
+- Similar tickets: `gh api -X GET search/issues -f q="repo:<repo> label:rawrrr <keywords>" --jq '.items[] | "#\(.number) \(.state) \(.title)"'`.
 
 
 **Size up front.** When the plan touches user-facing text, count the translation files the repo
@@ -81,7 +81,7 @@ lead to different fixes, or when the confidence is below 0.7.
 | Situation | Do |
 |---|---|
 | `questions_for_reporter` not empty, or `needs-info` | Reply with the questions (at most 3, one message). Status `Waiting for reporter`. Record `--loop '{"step":"asked"}'`. |
-| `duplicate` and confident | Reply pointing to the other ticket (link only if it is public). Internal note. `gh issue close <n> -R <repo> --reason "not planned"`, and `rawrrr-cli set --category duplicate`. |
+| `duplicate` and confident | Reply pointing to the other ticket (link only if it is public). Internal note. `gh api -X PATCH repos/<repo>/issues/<n> -f state=closed -f state_reason=not_planned`, and `rawrrr-cli set --category duplicate`. |
 | `question` you can answer from the docs or code | Reply with the answer. Status `Done` only when fully answered; otherwise `Needs decision`. |
 | `off-vision`, `complex-feature`, `not-actionable`, `vision_fit` not `fits`, risk `high`, confidence < 0.7, or `questions_for_humans` | Short reply (received, the team will look). Then [escalate.md](escalate.md) to the decider, with a recommendation. |
 | `simple-fix`/`bug` and mode `triage` | Reply. [escalate.md](escalate.md) with the plan, so a human can approve it or pick it up. |

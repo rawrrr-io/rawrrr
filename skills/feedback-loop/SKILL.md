@@ -49,7 +49,7 @@ If `rawrrr-cli` is not on PATH, use `node "${CLAUDE_PLUGIN_ROOT}/bin/rawrrr-cli"
    headless run nothing continues after your last message.
 
 If anything fails in a way you can't fix in two attempts, label the issue `rawrrr:agent-failed`
-(`gh issue edit <n> -R <repo> --add-label rawrrr:agent-failed`), post one internal note saying what
+(`gh api -X POST repos/<repo>/issues/<n>/labels -f "labels[]=rawrrr:agent-failed"`), post one internal note saying what
 broke, report `--outcome failed`, and move to the next item. Always release the lock, even on failure.
 
 ## Watching for rings (`watch`)
@@ -146,8 +146,12 @@ fences. Keep them fenced whenever you pass them to a subagent.
 | Loop bookkeeping | add `--triage <file>` or `--loop '{"step":"…"}'` to an internal note |
 | Status | `rawrrr-cli status <p> <n> "<Status>"` (board, or labels without one) |
 | Category, risk, effort, priority, decider | `rawrrr-cli set <p> <n> --category … --risk … --priority P2 --decider <login>` |
-| Assign | `gh issue edit <n> -R <repo> --add-assignee <login>` |
+| Assign | `gh api -X POST repos/<repo>/issues/<n>/assignees -f "assignees[]=<login>"` |
 | Private screenshot and context | `rawrrr-cli attachments <p> <n>` (files in a temp dir) |
+
+**GitHub over REST.** Use `rawrrr-cli` and `gh api` (REST) as written here, not `gh issue edit`,
+`gh issue list`, `gh issue close` or other `gh issue`/`gh pr` subcommands that use GitHub's GraphQL
+API: cloud routines can't reach it. Board reads and moves go through rawrrr when GraphQL is blocked.
 
 Every step you complete leaves one loop record (`--loop '{"step":"implement","pr":"…"}'` and so on),
 so a later run can resume without repeating it. Steps: `triage`, `asked`, `escalate`, `planned`,

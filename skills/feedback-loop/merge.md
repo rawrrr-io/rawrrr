@@ -6,8 +6,11 @@ failed guard means a human merges.
 
 ## 1. Wait for checks, then guard
 
+Wait until the head commit's checks finish (poll every 30 s, at most 30 min; REST, no GraphQL):
+`gh api repos/<repo>/commits/<sha>/check-runs --jq '[.check_runs[] | select(.status != "completed")] | length'`
+is `0`, then:
+
 ```
-gh pr checks <pr> -R <repo> --watch --fail-fast
 rawrrr-cli guard <pr-url> --json
 ```
 
@@ -30,11 +33,13 @@ over) and auto-merge is on. In `review` autonomy, the loop never merges on its o
 ## 2. Merge without bypass
 
 ```
-gh pr merge <pr> -R <repo> --squash --delete-branch --match-head-commit <sha-the-guard-checked>
+gh api -X PUT repos/<repo>/pulls/<pr>/merge -f merge_method=squash -f sha=<sha-the-guard-checked>
+gh api -X DELETE repos/<repo>/git/refs/heads/rawrrr/<issue>-<slug>
 ```
 
-Never `--admin`, and never a merge method other than squash. Don't use `--auto` either, because it
-would merge later without the guard. If the merge is refused, don't retry with other flags: escalate.
+`sha` makes GitHub refuse the merge if the head moved after the guard. Never an admin override, and
+never a merge method other than squash. Don't turn on auto-merge either, because it would merge later
+without the guard. If the merge is refused, don't retry with other flags: escalate.
 
 Record it: `--loop '{"step":"merge","sha":"<merge commit>"}'`.
 

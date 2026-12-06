@@ -53,7 +53,7 @@ Check the size with `rawrrr-cli limits <project> --dir <worktree> --base origin/
 If the fix needs a protected path, a dependency, or a bigger change than the limits allow, stop, and
 [escalate.md](escalate.md) with what you found. Don't work around the limit. **Keep the work
 first:** when the implementer produced a change, commit and push it as in step 3 and open a
-**draft** PR (`gh pr create --draft`), then escalate naming the branch and the draft PR. On an
+**draft** PR (step 4), then escalate naming the branch and the draft PR. On an
 unattended runner (a GitHub Action, a routine) the worktree is gone after the run, so never point
 people at it; a later approval or a raised limit resumes from the pushed branch.
 
@@ -79,8 +79,8 @@ commit unsigned. Pause the job:
 ## 4. Draft PR
 
 ```
-gh pr create -R <code-repo> --draft --base <default-branch> --head rawrrr/<issue>-<slug> \
-  --title "<summary> (#<issue>)" --body-file pr.md
+gh api -X POST repos/<code-repo>/pulls -F draft=true -f base=<default-branch> -f head=rawrrr/<issue>-<slug> \
+  -f title="<summary> (#<issue>)" -F body=@pr.md --jq .html_url
 ```
 
 `pr.md` (use the repo's PR template if it has one, and fill it in):
