@@ -67,4 +67,4 @@ bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.2.4. MIT licence.
+Version 0.2.5. MIT licence.

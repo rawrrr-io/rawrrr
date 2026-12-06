@@ -30,6 +30,8 @@ If `rawrrr-cli` is not on PATH, use `node "${CLAUDE_PLUGIN_ROOT}/bin/rawrrr-cli"
    (the `errors` say why): that is not an empty queue. Report it in step 5 with
    `--outcome failed --detail "queue unreadable: <first error>"` and stop. Without `gh` GraphQL access (cloud
    routines) the CLI already reads the board through rawrrr, so this means rawrrr could not either.
+   If the output has `cliUpdate`, this rawrrr-cli is older than the server's release: carry on, but
+   put "rawrrr-cli <version> behind <latest>" in the step 5 summary and heartbeat `--detail`.
 3. Load the item with `rawrrr-cli ticket <project> <issue>` (the `--json` form has everything). Check
    `screen.screened` first (see "The screened gate" below), then handle it by its `tier`:
    - `triage`: follow [triage.md](triage.md).

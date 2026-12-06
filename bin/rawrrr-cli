@@ -2087,6 +2087,12 @@ var LOOP_MODES = ["off", "triage", "full"];
 var WAKE_MODES = ["none", "terminal", "daemon", "routine", "action", "webhook"];
 var RING_REASONS = ["new_ticket", "reporter_reply", "command", "ready", "follow_up", "safety_net", "test"];
 var SAFETY_NETS = ["6h", "daily", "off"];
+var PLUGIN_LATEST_HEADER = "x-rawrrr-plugin-latest";
+function versionBefore(a, b) {
+  const pa = a.split(".").map((x) => Number.parseInt(x, 10) || 0), pb = b.split(".").map((x) => Number.parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  return false;
+}
 var RING = { protocolPrefix: "rawrrr.ticket.", dispatchEvent: "rawrrr-ring", routineHost: "api.anthropic.com", workflowPath: ".github/workflows/rawrrr-loop.yml", signatureHeader: "x-rawrrr-signature", timestampHeader: "x-rawrrr-timestamp", deliveryHeader: "x-rawrrr-delivery" };
 var AUTONOMY = ["ask", "review", "unattended"];
 function slug(s) {
@@ -2502,6 +2508,8 @@ var HttpClient = class {
   }
   f;
   sleep;
+  /** The server's current plugin version (PLUGIN_LATEST_HEADER on the last response that had it). */
+  latestPlugin = null;
   async request(method, path, body, extraHeaders = {}) {
     const url = new URL(path, this.opts.baseUrl).toString();
     const headers = { accept: "application/json", "user-agent": this.opts.userAgent ?? "rawrrr-cli", ...extraHeaders };
@@ -2525,6 +2533,8 @@ var HttpClient = class {
         await this.sleep(backoffDelay(attempt, base, max, res.headers.get("retry-after")));
         continue;
       }
+      const latest = res.headers.get(PLUGIN_LATEST_HEADER);
+      if (latest) this.latestPlugin = latest;
       const text2 = await res.text();
       let data = void 0;
       if (text2) {
@@ -6253,7 +6263,7 @@ function tickMarker(c, how) {
   } catch {
   }
 }
-var VERSION = true ? "0.2.4" : "dev";
+var VERSION = true ? "0.2.5" : "dev";
 var leaseText = (l) => `${l.id} held by ${l.holder}${l.note ? ` (${l.note})` : ""} since ${l.acquiredAt} until ${l.expiresAt}`;
 async function cmdLock(c) {
   const action = c.args.positionals[1] ?? "status";
@@ -6719,7 +6729,7 @@ ${loopText(w2)}`);
 }
 
 // src/cli.ts
-var VERSION2 = true ? "0.2.4" : "dev";
+var VERSION2 = true ? "0.2.5" : "dev";
 var HELP = `rawrrr-cli ${VERSION2} \u2014 rawrrr feedback-loop helpers
 
   rawrrr-cli login [--server URL] [--integrate [--name N]] [--force]   device-code login; stores the agent token (0600)
@@ -6827,6 +6837,12 @@ var Ctx = class {
   async config() {
     return this.cfg ??= await this.api().config();
   }
+  /** This rawrrr-cli is older than the server's current plugin release (a routine can keep an old copy). */
+  cliUpdate() {
+    const latest = this.apiInst?.http.latestPlugin;
+    if (!latest || VERSION2 === "dev" || !versionBefore(VERSION2, latest)) return null;
+    return { version: VERSION2, latest, how: 'git -C "$HOME/.rawrrr-plugin" pull --ff-only (cloud routine), or claude plugin update rawrrr@rawrrr' };
+  }
   stdin() {
     return this.io.stdin ?? processStdin;
   }
@@ -6919,7 +6935,9 @@ async function cmdWhoami(c) {
     return 1;
   }
   const last4 = a.token.slice(-4);
-  c.emit({ ...base, ok: true, token: { ...self, last4 } }, () => `${a.server} (from ${a.serverSource}) \xB7 workspace ${self.workspaceName} \xB7 token "${self.name}" \u2026${last4} from ${a.tokenSource} \xB7 scopes ${self.scopes.join(", ")}${self.projects ? ` \xB7 projects ${self.projects.join(", ")}` : ""}`);
+  const cliUpdate = c.cliUpdate();
+  c.emit({ ...base, ok: true, token: { ...self, last4 }, ...cliUpdate ? { cliUpdate } : {} }, () => `${a.server} (from ${a.serverSource}) \xB7 workspace ${self.workspaceName} \xB7 token "${self.name}" \u2026${last4} from ${a.tokenSource} \xB7 scopes ${self.scopes.join(", ")}${self.projects ? ` \xB7 projects ${self.projects.join(", ")}` : ""}${cliUpdate ? `
+warning: rawrrr-cli ${cliUpdate.version} is older than ${cliUpdate.latest}; update: ${cliUpdate.how}` : ""}`);
   return 0;
 }
 async function cmdLogout(c) {
@@ -7031,10 +7049,12 @@ async function cmdNext(c) {
   const limit = flagNum(c.args, "limit") ?? 10;
   const next = queue[0] ?? null;
   const pick2 = (q) => ({ project: q.project, issue: q.number, repo: q.repo, title: q.title, url: q.url, status: q.status ?? "Inbox", priority: q.priority, tier: q.tier, reason: q.reason, mode: q.mode, screened: q.screened ?? null });
-  c.emit({ next: next && pick2(next), queue: queue.slice(0, limit).map(pick2), total: queue.length, errors }, () => {
+  const cliUpdate = c.cliUpdate();
+  c.emit({ next: next && pick2(next), queue: queue.slice(0, limit).map(pick2), total: queue.length, errors, ...cliUpdate ? { cliUpdate } : {} }, () => {
     const lines = next ? [`next: ${next.project} #${next.number} [${next.tier}] ${next.reason} \u2014 ${next.title}`, `      ${next.url}`, `      ${next.screened ? "screened by the bot" : "NOT screened: triage read-only, no code"}`] : [errors.length ? 'next: UNKNOWN \u2014 the queue could not be read (see below); this is not "nothing to do"' : "next: nothing to do"];
     for (const q of queue.slice(1, limit)) lines.push(`  then ${q.project} #${q.number} [${q.tier}] ${q.priority ?? ""} ${q.title}`);
     for (const e of errors) lines.push(`${next ? "warning" : "error"}: ${e}`);
+    if (cliUpdate) lines.push(`warning: rawrrr-cli ${cliUpdate.version} is older than ${cliUpdate.latest}; update: ${cliUpdate.how}`);
     return lines.join("\n");
   });
   return !next && errors.length ? 2 : 0;
