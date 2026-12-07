@@ -137,7 +137,7 @@ An unattended `claude -p` can't ask anyone, so it needs its tool permissions up 
 
 Recommend triage only whenever every project in scope is in `triage` mode: auto adds nothing then.
 If a project is `full` and they keep triage only, say that code work for it runs only in an
-interactive session (`/rawrrr:feedback-loop`). `routine` runs set their own permissions at
+interactive session (`/rawrrr:iterate-ai-loop`). `routine` runs set their own permissions at
 claude.ai; `terminal` uses this session's.
 
 ## 2a. `daemon` (this machine; not recommended)
@@ -163,7 +163,7 @@ claude.ai; `terminal` uses this session's.
    `Triage only (Recommended)` and `Stop here`. Auto mode on a developer's machine is reachable
    only through "Other", and then both warnings apply.
 3. Ask: **Install the background service now?** Show what it runs: `rawrrr-cli watch --exec
-   'claude -p "/rawrrr:feedback-loop tick" <permission flags> --max-budget-usd <n>' --every <net>`,
+   'claude -p "/rawrrr:iterate-ai-loop tick" <permission flags> --max-budget-usd <n>' --every <net>`,
    and the file (`~/Library/LaunchAgents/io.rawrrr.loop.plist` on macOS,
    `~/.config/systemd/user/rawrrr-loop.service` on Linux). Options: `Not now`, `Install`. Neither
    is recommended; it is their machine and their call.
@@ -176,7 +176,7 @@ To remove it later: `rawrrr-cli daemon uninstall`.
 ## 2b. `terminal` (this session)
 
 No questions. `rawrrr-cli loop set --mode terminal`, then start the watch right away exactly as
-`/rawrrr:feedback-loop watch` describes (Monitor with `rawrrr-cli watch`). Tell the user rings only
+`/rawrrr:iterate-ai-loop watch` describes (Monitor with `rawrrr-cli watch`). Tell the user rings only
 arrive while this session is open; for unattended use pick `daemon` or `routine`.
 
 ## 2c. `routine` (Claude Code cloud routine)
@@ -192,8 +192,8 @@ arrive while this session is open; for unattended use pick `daemon` or `routine`
      rawrrr-cli --version
 
    Then run the rawrrr feedback loop's `tick`, exactly once, then stop: read
-   $HOME/.rawrrr-plugin/skills/feedback-loop/SKILL.md and follow it (it is the same skill as
-   /rawrrr:feedback-loop, always the newest copy). If rawrrr-cli isn't on PATH, use
+   $HOME/.rawrrr-plugin/skills/iterate-ai-loop/SKILL.md and follow it (it is the same skill as
+   /rawrrr:iterate-ai-loop, always the newest copy). If rawrrr-cli isn't on PATH, use
    $HOME/.rawrrr-plugin/bin/rawrrr-cli.
 
    This run may have been started by a rawrrr ring. If a <routine-fire-payload> block is present,
@@ -306,7 +306,7 @@ to **their** trigger, and their loop does the work.
 ### A1. Read what discovery found, then the candidates themselves
 
 From `rawrrr-cli loop discover --json` take the candidates with `"loop": true`, except those with
-`"mentionsRawrrr": true` whose command is rawrrr's own tick (`/rawrrr:feedback-loop`) or that live
+`"mentionsRawrrr": true` whose command is rawrrr's own tick (`/rawrrr:iterate-ai-loop`) or that live
 in the rawrrr plugin itself: those are already rawrrr, so say so and don't offer to adopt them. A
 foreign loop that merely mentions rawrrr is still a candidate (it may half-use it). Also take the context
 (their Claude Code skills, agents, commands and hooks; issue templates, labels, CODEOWNERS, other
@@ -338,7 +338,7 @@ the facts already answer:
    per loop, the most active AI loop first (Recommended).
 2. **Whose rules handle rawrrr tickets?** (header "Rules"), each option's `preview` the exact
    block added to their prompt or skill (A3):
-   - `Delegate (Recommended)`: their loop runs `/rawrrr:feedback-loop tick` for rawrrr tickets
+   - `Delegate (Recommended)`: their loop runs `/rawrrr:iterate-ai-loop tick` for rawrrr tickets
      (or the same `rawrrr-cli` steps); rawrrr's triage, replies and guards apply as they are.
    - `Absorb`: their loop takes items from `rawrrr-cli next --json` and handles them with its own
      logic and prompts.
@@ -382,7 +382,7 @@ one the loop runs), previewed first:
   as yourself (`gh issue comment`).
 ```
 
-Delegate puts this line above it: "For rawrrr tickets, run `/rawrrr:feedback-loop tick` once per
+Delegate puts this line above it: "For rawrrr tickets, run `/rawrrr:iterate-ai-loop tick` once per
 run (or, without the plugin, the steps it describes)." Absorb puts: "Each run, take items from
 `rawrrr-cli next --json` and handle them with this loop's own rules, inside the fixed rules below;
 move them with `rawrrr-cli status`." Where their runner has no plugin, make sure `rawrrr-cli` is

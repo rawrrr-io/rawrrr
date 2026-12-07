@@ -15,7 +15,7 @@ for websites, apps and online books that files clear, reproducible reports as Gi
   rawrrr out fully: the snippet, the events, the helper and the CSP entries, leaving your app as it
   was. It also stops the loop (routine, Action, webhook or daemon), cleans the repo config and signs
   you out. Your GitHub issues stay; deleting the project or workspace is your call, in the dashboard.
-- **`/rawrrr:feedback-loop`** (optional) works your feedback queue: triage, replies to reporters in
+- **`/rawrrr:iterate-ai-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.
 - **`/rawrrr:loop-setup`** sets up how the loop wakes up when rawrrr rings (a new report, a reply,
@@ -50,7 +50,7 @@ ever shown.
 ## The loop
 
 See [the docs](https://rawrrr.io/docs/claude-code): `rawrrr-cli login`, `rawrrr-cli doctor`, then
-`/rawrrr:feedback-loop` interactively, or `/rawrrr:loop-setup` to have rawrrr wake it when there is
+`/rawrrr:iterate-ai-loop` interactively, or `/rawrrr:loop-setup` to have rawrrr wake it when there is
 work (terminal, daemon, cloud routine or GitHub Action).
 
 ## Contents
@@ -59,7 +59,7 @@ work (terminal, daemon, cloud routine or GitHub Action).
 .claude-plugin/        plugin.json and marketplace.json
 skills/integrate/      SKILL.md, instrument.md, frameworks.md
 skills/disintegrate/   SKILL.md
-skills/feedback-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
+skills/iterate-ai-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
 skills/loop-setup/     SKILL.md
 agents/                triager, implementer, reviewer
 bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
@@ -67,4 +67,4 @@ bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.2.6. MIT licence.
+Version 0.2.7. MIT licence.

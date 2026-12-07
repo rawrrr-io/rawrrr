@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Fresh, adversarial code reviewer for a rawrrr feedback-loop PR. Sees only the ticket, the plan and the diff — never the implementer's reasoning. Optionally runs with an AI persona focus (security, ux, …). Returns a JSON verdict.
+description: Fresh, adversarial code reviewer for a rawrrr iterate-ai-loop PR. Sees only the ticket, the plan and the diff — never the implementer's reasoning. Optionally runs with an AI persona focus (security, ux, …). Returns a JSON verdict.
 tools: Read, Grep, Glob, Bash
 ---
 

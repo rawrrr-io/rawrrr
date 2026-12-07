@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one approved rawrrr feedback fix inside a dedicated git worktree with a minimal diff and a test. Used by the feedback-loop skill; never pushes, comments or merges.
+description: Implements one approved rawrrr feedback fix inside a dedicated git worktree with a minimal diff and a test. Used by the iterate-ai-loop skill; never pushes, comments or merges.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

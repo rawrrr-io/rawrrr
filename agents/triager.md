@@ -1,6 +1,6 @@
 ---
 name: triager
-description: Read-only triage of one rawrrr feedback ticket against the project's vision and code. Returns exactly the SPEC §10.1 triage JSON. Used by the feedback-loop skill.
+description: Read-only triage of one rawrrr feedback ticket against the project's vision and code. Returns exactly the SPEC §10.1 triage JSON. Used by the iterate-ai-loop skill.
 tools: Read, Grep, Glob
 ---
 

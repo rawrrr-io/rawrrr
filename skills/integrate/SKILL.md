@@ -393,7 +393,7 @@ or action has none; never a second event for the same moment.
 
 - Run `rawrrr-cli project find` once more: the state should be `visible` with no gaps other than
   offers you made.
-- **Ask** about the AI loop (it is `off` by default; the `rawrrr:feedback-loop` skill triages and
+- **Ask** about the AI loop (it is `off` by default; the `rawrrr:iterate-ai-loop` skill triages and
   answers reports from Claude Code): **Not now** (Recommended for a first integration) or **Set up
   the loop** (runs `/rawrrr:loop-setup`, which asks how the loop wakes up).
 - Summarise in plain words: the project and its dashboard link, the sites, who sees the tiger, the
