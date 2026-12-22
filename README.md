@@ -13,14 +13,14 @@ for websites, apps and online books that files clear, reproducible reports as Gi
   committing and deploying follow your project's own rules and routine.
 - **`/rawrrr:disintegrate`** hides the tiger with one switch (no code change, no deploy), or takes
   rawrrr out fully: the snippet, the events, the helper and the CSP entries, leaving your app as it
-  was. It also stops the loop (routine, Action, webhook or daemon), cleans the repo config and signs
+  was. It also stops the loop, removes the runner from your computer, cleans the repo config and signs
   you out. Your GitHub issues stay; deleting the project or workspace is your call, in the dashboard.
 - **`/rawrrr:iterate-ai-loop`** (optional) works your feedback queue: triage, replies to reporters in
   their language, routing to the right person, and in `full` mode small fixes with review and merge
   guards.
-- **`/rawrrr:loop-setup`** sets up how the loop wakes up when rawrrr rings (a new report, a reply,
-  a command): in an open terminal, as a background service on your machine, as a Claude Code cloud
-  routine, or as a GitHub Action. A short wizard, then a test ring.
+- **`/rawrrr:loop-setup`** sets up where the loop works your tickets: on your computer, each ticket in
+  its own virtual machine, or in your repo's GitHub Actions. A short wizard, then a test ring. Loops
+  set up with 0.2 (routine, terminal, daemon, webhook) keep working for one more release.
 - **`rawrrr-cli`** is the small CLI the skills use. The plugin puts it on Claude's PATH.
 
 ## Install
@@ -51,20 +51,23 @@ ever shown.
 
 See [the docs](https://rawrrr.io/docs/claude-code): `rawrrr-cli login`, `rawrrr-cli doctor`, then
 `/rawrrr:iterate-ai-loop` interactively, or `/rawrrr:loop-setup` to have rawrrr wake it when there is
-work (terminal, daemon, cloud routine or GitHub Action).
+work (on your computer or in GitHub Actions). The runner fetches its network gateway,
+`rawrrr-egress`, from this repo's release of the same version and checks its SHA-256.
 
 ## Contents
 
 ```
 .claude-plugin/        plugin.json and marketplace.json
-skills/integrate/      SKILL.md, instrument.md, frameworks.md
+skills/integrate/      SKILL.md, menu.md, instrument.md, frameworks.md
 skills/disintegrate/   SKILL.md
 skills/iterate-ai-loop/  SKILL.md, triage.md, reply.md, implement.md, review.md, merge.md, escalate.md
-skills/loop-setup/     SKILL.md
+skills/loop-setup/     SKILL.md, adopt.md, old-modes.md
+skills/feedback-loop/  the old name of iterate-ai-loop; points there
+skills/sandbox/        what Claude is told inside a ticket's sandbox
 agents/                triager, implementer, reviewer
 bin/rawrrr-cli         the bundled CLI (Node 24, no dependencies)
 ```
 
 This repository is generated; changes are made upstream and published here. Issues are welcome.
 
-Version 0.2.7. MIT licence.
+Version 0.3.0. MIT licence.

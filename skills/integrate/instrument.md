@@ -40,9 +40,9 @@ window.Rawrrr?.setContext({ screen: "editor", doc: "Untitled 3", plan: "free" })
 | Sign-in and plan | `Signed in`, `Signed out`, `Upgrade dialog shown` | `Signed in as anna@x.com` |
 
 Who is signed in is not a log event: it goes through `Rawrrr.setUser({ id })` / `setUser(null)`, once,
-in the auth code ([SKILL.md](SKILL.md) step 7b). A `Signed in` / `Signed out` story event next to it is fine.
+in the auth code ([menu.md](menu.md), "Who sees the tiger"). A `Signed in` / `Signed out` story event next to it is fine.
 Likewise the page's language is not a log event or context: a switcher that doesn't set `<html lang>`
-calls `Rawrrr.setLanguage(code)` (step 7c); a `Switched language` story event next to it is fine.
+calls `Rawrrr.setLanguage(code)` ([menu.md](menu.md), "Languages"); a `Switched language` story event next to it is fine.
 
 State that holds for a while (current document, mode, plan, chapter, feature flags) goes into
 `setContext()`, not into every message. `setContext` replaces the context, so pass the whole object.
@@ -80,6 +80,9 @@ export type RawrrrData = Record<string, string | number | boolean | null>;
 interface RawrrrApi {
   log(message: string, data?: RawrrrData): void;
   setContext(context: Record<string, unknown>): void;
+  // Optional: a snippet from before these existed doesn't have them until the widget has loaded.
+  setUser?(user: { id: string; name?: string | null; email?: string | null; login?: string | null } | null): void;
+  setLanguage?(code: string | null): void;
   open?(): void;
   timeline?(): string;
 }
@@ -135,7 +138,7 @@ it has exports). In a project without TypeScript, skip the types.
   the query), theme or font changed, sidebar toggled, language switched, a playground or audio player
   started and failed. Put the script in the theme's custom JS file or the base template.
 
-## Self-check (do this before step 9 is done)
+## Self-check (before you call it done)
 
 Run the app, click through every main screen and the main actions, trigger one failure (e.g. go
 offline, submit an invalid form), then read `Rawrrr.timeline()`:

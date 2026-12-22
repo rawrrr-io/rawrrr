@@ -74,8 +74,8 @@ the work always comes from `rawrrr-cli next`. Reasons are `new_ticket`, `reporte
 `ready`, `follow_up`, `safety_net` and `test` (a test ring: run the tick anyway, it is how
 `/rawrrr:loop-setup` confirms the path works).
 
-To make the loop wake up without an open session, use `/rawrrr:loop-setup` (daemon, routine or
-GitHub Action).
+To make the loop run without an open session, use `/rawrrr:loop-setup` (the runner on this computer, or
+GitHub Actions).
 
 ## The screened gate (L4)
 
@@ -103,8 +103,8 @@ Reports pass rawrrr's firewall before they reach GitHub. Only the ones it screen
 - `settings.loop.mode`: `off` means never touch it; `triage` means triage, replies, questions and
   routing, but no code; `full` adds implementation, review and PRs.
 - `effectiveAutonomy` (from `rawrrr-cli ticket` or `rawrrr-cli route`): already includes the project autonomy, the
-  routing ceiling, `/autonomy` overrides and **calibration**. While `calibrationRemaining > 0`, every
-  ticket runs at `ask`. Never compute autonomy yourself, and never raise it.
+  routing ceiling, `/autonomy` overrides and **calibration**. While `calibrationRemaining > 0`, no
+  ticket runs above `review`. Never compute autonomy yourself, and never raise it.
 - `settings.vision`: the vision text, or a path to the vision file in the code repo.
 - `settings.protectedPaths`, `settings.limits`, `settings.deploy`: used by `rawrrr-cli guard` and merge.md.
 - `writeIn` (in `rawrrr-cli ticket`): the language for everything you write on the ticket: replies,

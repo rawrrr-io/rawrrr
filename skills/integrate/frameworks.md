@@ -1,6 +1,7 @@
 # Where the snippet goes
 
-`rawrrr-cli project snippet <id>` prints two lines: the **stub** (`<script>window.Rawrrr=…</script>`) and the
+`rawrrr-cli start --apply` puts the snippet in by itself where the place is certain; this file is for the
+rest. `rawrrr-cli project snippet <id>` prints two lines: the **stub** (`<script>window.Rawrrr=…</script>`) and the
 **script tag** (`<script src="https://rawrrr.io/rawrrr.js" data-project="prj_…" crossorigin="anonymous" defer></script>`).
 
 - Put both in the `<head>` of the one shell or base layout that **every** page uses, the stub first
@@ -62,7 +63,8 @@ web server config. No CSP: nothing to do. With one, add, using the origin of the
 | `img-src` | `https://rawrrr.io blob: data:` | screenshots and ticket images |
 | `style-src` | `'unsafe-inline'` if it is missing | the widget styles its Shadow DOM inline; without it the widget renders unstyled. **Ask** before loosening this |
 
-The stub's hash (the exact text between the tags, no newline):
+`rawrrr-cli start` prints the entries with the hash filled in. By hand (the exact text between the tags, no
+newline):
 
 ```sh
 printf '%s' 'STUB' | openssl dgst -sha256 -binary | openssl base64   # → 'sha256-<this>'
@@ -90,11 +92,11 @@ can't call it: it belongs in client code or in the page template.
 | Vue / Pinia, Svelte stores | a `watch` / `subscribe` on the user in the store | the same |
 | Server-rendered templates (Rails, Django, Laravel, PHP, Go) | the base layout, after the snippet | `<script>window.Rawrrr?.setUser?.({ id: "{{ user.id }}" })</script>` inside the signed-in branch, `…setUser?.(null)` in the signed-out branch; escape the id with the template's own escaping |
 
-One call per moment. If the app already calls it (step 0 shows `calls.setUser`), leave it.
+One call per moment. If the app already calls it (`project find` shows `calls.setUser`), leave it.
 
 ## Language (`Rawrrr.setLanguage`)
 
-Only for app language `auto` when the switcher doesn't keep `<html lang>` current (SKILL.md 7c). If
+Only for app language `auto` when the switcher doesn't keep `<html lang>` current ([menu.md](menu.md), "Languages"). If
 it already sets `<html lang>` (or you can make it do so in one line the app wants anyway), no call is
 needed: the widget watches `<html lang>` live. Guarded, client-side only:
 

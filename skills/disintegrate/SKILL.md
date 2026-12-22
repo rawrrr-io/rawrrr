@@ -1,6 +1,6 @@
 ---
 name: disintegrate
-description: Take rawrrr.io (the tiger feedback button) off a project, as a full off-boarding in ordered, confirmed, re-runnable steps - find what is set up, stop the AI loop's wake-up (cloud routine, GitHub Action, webhook receiver or daemon) and clear its stored token, hide the tiger (one switch, no deploy) or remove the code fully (snippet, Rawrrr.log/setContext/setUser/setLanguage calls, helper, data-rawrrr attributes, CSP entries), remove the plugin entries from .claude/settings.json, sign out (revokes the token), and last, if the user wants, point to deleting the project, the workspace or the account in the dashboard. Use when the user says "remove rawrrr", "uninstall rawrrr", "disintegrate rawrrr", "offboard rawrrr", "leave rawrrr", "stop the rawrrr loop", "hide the tiger", "turn off the feedback button", "take the tiger off the site", "remove the feedback widget", or runs /rawrrr:disintegrate. The opposite of /rawrrr:integrate and /rawrrr:loop-setup. Safe to run again.
+description: Take rawrrr.io (the tiger feedback button) off a project, as a full off-boarding in ordered, confirmed, re-runnable steps - find what is set up, stop the AI loop (the runner on this computer with its sandboxes, GitHub Actions, or an older cloud routine, webhook receiver or daemon) and clear its stored token, hide the tiger (one switch, no deploy) or remove the code fully (snippet, Rawrrr.log/setContext/setUser/setLanguage calls, helper, data-rawrrr attributes, CSP entries), remove the plugin entries from .claude/settings.json, sign out (revokes the token), and last, if the user wants, point to deleting the project, the workspace or the account in the dashboard. Use when the user says "remove rawrrr", "uninstall rawrrr", "disintegrate rawrrr", "offboard rawrrr", "leave rawrrr", "stop the rawrrr loop", "uninstall the runner", "hide the tiger", "turn off the feedback button", "take the tiger off the site", "remove the feedback widget", or runs /rawrrr:disintegrate. The opposite of /rawrrr:integrate and /rawrrr:loop-setup. Safe to run again.
 argument-hint: "[hide|remove] [--keep-project]"
 ---
 
@@ -25,6 +25,7 @@ workspace or account).
   the user's call in the dashboard; you give the link and say what it removes.
 - **Never touch GitHub issues, labels or the board.** Tickets already filed stay: they are the
   team's history. Say how to remove labels or the board by hand only if the user asks (step 5).
+- **Never delete the runner's data without a yes to exactly that.** It holds work on tickets that isn't finished.
 - **Never ask for, read, print or paste a secret** (rawrrr token, routine trigger token, dispatch
   token, webhook signing secret, Claude key). Name secrets, never show values. If the user pastes
   one: don't repeat or use it; tell them to revoke it.
@@ -55,7 +56,8 @@ rawrrr-cli whoami --json           # server, workspace, token name (never the va
 rawrrr-cli config --json           # the workspace's projects and each one's settings.loop.mode
 rawrrr-cli loop show --json        # wake-up mode, target, secret present (last4), last ring and fire
 rawrrr-cli loop discover --json    # loops on this machine and in the repo, rawrrr's own included
-rawrrr-cli daemon status --json    # installed, running
+rawrrr-cli runner status --json    # the runner on this computer: installed? what it works on, its projects
+rawrrr-cli daemon status --json    # the older daemon: installed, running
 ```
 
 Then read, without changing them, `.github/workflows/rawrrr-loop.yml` and the `rawrrr` entries in
@@ -68,7 +70,10 @@ Then read, without changing them, `.github/workflows/rawrrr-loop.yml` and the `r
 - `membership` in `gaps`: the project belongs to a workspace this account isn't in. You can remove
   the code and the repo config; hiding and the loop need a member: give the dashboard link and
   suggest asking that workspace's admin.
-- Nothing anywhere (no project, no snippet, no calls, wake-up `none`, no daemon, no workflow, no
+- `runner status` exits 1 when no runner runs: `installed` says whether one is installed all the same. A
+  runner may also be gone while its files are still there: look whether `~/.rawrrr/runner` or
+  `~/.rawrrr/lima` exists (`$RAWRRR_HOME` instead of `~/.rawrrr` when it is set), and how big they are (`du -sh`).
+- Nothing anywhere (no project, no snippet, no calls, wake-up `none`, no runner, no daemon, no workflow, no
   settings entries, signed out): say "nothing left to remove" and stop.
 
 Show what you found as one short block:
@@ -76,9 +81,8 @@ Show what you found as one short block:
 ```
 rawrrr on app.acme.com (prj_…, workspace Acme, https://rawrrr.io)
   widget:   visible; snippet in 2 files, 34 calls in 12 files
-  loop:     wake-up routine (target …/routines/…/fire, token set …a1b2); this project in triage;
-            2 other projects in the workspace use the loop
-  machine:  daemon not installed
+  loop:     this project in full mode, worked on this computer; 2 other projects in the workspace use the loop
+  machine:  runner running (1 ticket being worked, 2 projects, 9.4 GB in ~/.rawrrr); daemon not installed
   repo:     .github/workflows/rawrrr-loop.yml present; .claude/settings.json enables rawrrr
   sign-in:  token "laptop" (loop, projects)
 ```
@@ -96,7 +100,7 @@ whose answer step 1 already settled:
    - **Remove fully**: the snippet, every `Rawrrr.log`, `setContext`, `setUser` and `setLanguage`
      call, the helper and its types, `data-rawrrr` attributes, the CSP entries and widget-only
      build settings. Its `preview` lists the files and counts ("34 log calls in 12 files").
-2. **The loop** (header "Loop"), when a wake-up mode is set or this project's loop is on:
+2. **The loop** (header "Loop"), when a wake-up mode is set, this project's loop is on, or a runner is installed:
    - If other projects in the workspace still use the loop: **Turn it off for this project only
      (Recommended)**, **Stop the loop for the whole workspace**, **Leave the loop as it is**.
    - Otherwise: **Stop the loop (Recommended)**, **Leave the loop as it is**.
@@ -120,13 +124,18 @@ Skip with "loop left as it is" if the user chose that.
 rawrrr-cli project update <id> --settings '{"loop":{"mode":"off"}}'
 ```
 
-Without one, give the link: `<server>/app/p/<id>`, AI loop tab, mode **Off**. Leave the
-workspace's wake-up alone; say the other projects keep using it.
+Without one, give the link: `<server>/app/p/<id>`, AI loop tab, mode **Off**. Then
+`rawrrr-cli loop set --project <id> --mode none`: neither a runner nor GitHub Actions works on it any more. Leave the
+workspace's wake-up and the runner alone; say the other projects keep using them.
 
-**Whole workspace:** first take down what the wake-up mode from `loop show` points at, then set
-the mode to none. If the mode is already `none`, nothing is installed and nothing is stored, say
-"loop already stopped".
+**The runner on this computer** (3a below) goes when no project is left for it: the user chose the whole
+workspace, or this was the only project in `runner status` → `projects`.
 
+**Whole workspace:** `rawrrr-cli loop set --project <id> --mode none` for every project, take down the runner (3a) and what
+the wake-up mode from `loop show` points at, then set the mode to none. If the mode is already `none`, nothing is
+installed and nothing is stored, say "loop already stopped".
+
+- **the runner**: 3a.
 - **`routine`**: you can't delete it from here. Tell the user: open
   **claude.ai/code/routines**, open the routine whose API trigger matches the target (`…/routines/<id>/fire`;
   show the id, it is not a secret), and delete it there (or remove its API trigger). Its
@@ -161,6 +170,30 @@ Say that when the mode becomes `none`, rawrrr erases the stored routine trigger 
 token or webhook signing secret, so nothing can be fired with it any more. `rawrrr-cli loop show`
 must say `wake-up mode: none` and `secret: not set`. Also turn each project's loop mode off as
 above, so the safety-net tick finds nothing to do.
+
+### 3a. The runner on this computer
+
+Only the runner of this account on this computer; one on a teammate's computer is theirs to remove. Say so when
+`loop show` counts more `watchers` than this one.
+
+1. **Look.** `runner status`: is a ticket being worked (`working`), being shipped (`shipping`), is a shell open? If one
+   is, ask **Stop the runner now?** (header "Runner"): `When the current tickets are done (Recommended)`
+   (`rawrrr-cli runner stop --after-current`, then wait until `runner status` exits 1), `Now` ("the work so far is
+   kept, and the ticket goes back to the queue"), `Leave it running`.
+2. **Uninstall:** `rawrrr-cli runner uninstall`. It gives its tickets back, deletes its running sandboxes and removes the
+   service. Its files stay. `runner status` must then say it isn't installed. A finished fix that waits for a review
+   isn't lost, rawrrr has it; but **Ship it** does nothing until a runner or GitHub Actions works for that project
+   again. Say how many wait, if any do.
+3. **The data, only after a yes to this question.** Ask **Delete the runner's data too?** (header "Data"), with the size
+   you found and what is in it: the Linux images and tools (they are downloaded and built again after a new install), its
+   logs, and **what Claude has written so far for tickets that aren't finished**, which is nowhere else.
+   - `Keep it (Recommended)` when a ticket was stopped in the middle; otherwise `Delete it (Recommended)` first, then `Keep it`.
+   - After a yes: `rawrrr-cli runner uninstall --data`. It deletes `~/.rawrrr/runner`, `~/.rawrrr/lima` and the stored Claude
+     token, and nothing else: never `rm` these folders yourself, and never touch other Lima machines (`~/.lima`).
+   - Kept: ask whether the Claude token should go all the same; `rawrrr-cli runner token --clear` deletes only that.
+4. Tell the user that deleting the stored token doesn't revoke it: they do that in their Claude account settings.
+
+No answer to a question, or an unattended run: the data stays.
 
 ## 4. The widget
 
@@ -261,8 +294,8 @@ Workspace and account deletion revoke their tokens, so do them after step 6 or i
 
 Summarise in plain words, one line per step: what was found and what was done:
 
-- loop: stopped (how: routine deleted by the user, workflow PR, receiver removed, daemon
-  uninstalled), mode none and its stored token erased, or off for this project only, or left;
+- loop: stopped (how: runner uninstalled, with or without its data; routine deleted by the user, workflow PR,
+  receiver removed, daemon uninstalled), mode none and its stored token erased, or off for this project only, or left;
 - widget: hidden (show it again with "integrate rawrrr") or removed (files changed, N calls,
   helper, attributes, CSP);
 - repo config: plugin entries removed or kept;
